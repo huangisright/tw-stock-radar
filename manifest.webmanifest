@@ -1,0 +1,26 @@
+{
+  "name": "台股獲利王 v3.0｜雲端零個資決策雷達",
+  "short_name": "台股獲利王",
+  "description": "雲端零個資公開市場雷達＋本機 localStorage 隱私分離之台股獲利最大化個人決策入口",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B111E",
+  "theme_color": "#0B111E",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

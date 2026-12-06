@@ -1,0 +1,44 @@
+name: Daily Taiwan Market Radar Update (18:30 TST)
+
+on:
+  schedule:
+    # 週一至週五 台灣時間 18:30 (UTC+8 = 10:30 UTC) 自動執行
+    - cron: '30 10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-market-radar-update
+  cancel-in-progress: false
+
+jobs:
+  update-market-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12 (Standard Library Only — Zero API Key)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch TWSE / TPEx / FinMind Public Market Data
+        run: python3 scripts/update_market_data.py
+
+      - name: Commit & Push Updated data/market_data.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/market_data.json
+          if git diff --staged --quiet; then
+            echo "No changes in market_data.json"
+          else
+            TZ=Asia/Taipei Timestamp=$(date '+%Y-%m-%d %H:%M TST')
+            git commit -m "chore(data): auto-update Taiwan market radar (${Timestamp})"
+            git pull --rebase origin main
+            git push origin main
+          fi

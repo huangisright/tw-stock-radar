@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>台股獲利王 v3.0｜雲端零個資市場雷達＆本機決策入口</title>
+  <meta name="description" content="台股獲利最大化個人入口 v3.0：整合 TWSE/TPEx 全市場邊際加速飆股雷達、內部人申報防雷、ETF 穿透 X 光與本機 localStorage 零個資隱私分離架構。" />
+  <meta name="theme-color" content="#0A101D" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="台股獲利王" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 頂部導覽列（電腦版含 5 分頁切換；手機版精簡頂欄） -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <img src="./assets/icon-192.png" alt="台股獲利王圖示" class="brand-logo" width="34" height="34" />
+        <div class="brand-titles">
+          <h1>台股獲利王 <span class="badge badge-brand">v3.0</span></h1>
+          <div class="brand-sub">
+            <span id="headerDataTime">載入公開市場雷達中...</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="desktop-nav" id="desktopNav" aria-label="主要功能分頁">
+        <button type="button" class="desktop-tab-btn active" data-tab="morning" id="dtab-morning">1. 晨報＆行動</button>
+        <button type="button" class="desktop-tab-btn" data-tab="profit" id="dtab-profit">2. 獲利王</button>
+        <button type="button" class="desktop-tab-btn" data-tab="radar" id="dtab-radar">3. 邊際雷達</button>
+        <button type="button" class="desktop-tab-btn" data-tab="xray" id="dtab-xray">4. 穿透X光</button>
+        <button type="button" class="desktop-tab-btn" data-tab="dividend" id="dtab-dividend">5. 股息複利</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn" id="pwaInstallBtn" hidden title="加入主畫面 App">
+          ＋主畫面
+        </button>
+        <button type="button" class="btn btn-icon" id="themeToggleBtn" aria-label="切換深淺色主題" title="切換深色 / 淺色模式">
+          <span id="themeIcon">☀️</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="openVaultBtn">
+          🔑 匯入本機部位
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="main-container">
+    <!-- 雲端零個資狀態列 -->
+    <section class="privacy-banner locked" id="privacyBanner" aria-live="polite">
+      <div class="privacy-banner-text" id="privacyBannerText">
+        <span>🛡️ <strong>雲端零個資公開模式</strong>：公開倉庫不含任何個人股數、成本或現金。貼上本機匯入碼即可在瀏覽器解鎖專屬診斷。</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" id="bannerImportBtn">貼上本機匯入碼</button>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         分頁 1：晨報 ＆ 行動
+         ================================================================ -->
+    <section class="tab-panel active" id="panel-morning" role="tabpanel">
+      <!-- 10 秒晨間結論大字卡 -->
+      <article class="card hero-verdict-card" id="morningHeroCard">
+        <div class="verdict-top-row">
+          <div>
+            <span class="badge badge-brand" id="taiexDateBadge">TAIEX 加權指數水位雷達</span>
+            <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-top:6px;">
+              <span class="taiex-headline-num" id="taiexCloseVal">--</span>
+              <span class="num" style="font-size:1.05rem; font-weight:700;" id="taiexChangeVal">--</span>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge badge-gold" id="taiexAlertBadge" style="font-size:0.84rem; padding:5px 12px;">計算中...</span>
+            <div class="muted" style="font-size:0.78rem; margin-top:5px;">
+              系統建議總持股上限：<strong class="num" id="taiexSuggestedPct" style="color:var(--text-primary);">--%</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="verdict-big-copy" id="morningVerdictCopy">
+          正在同步證交所與 FinMind 最新收盤水位與三大法人籌碼結論...
+        </div>
+
+        <div class="grid-4" id="taiexMetricsGrid">
+          <div class="stat-tile">
+            <div class="stat-tile-label">季線 MA60 / 年線 MA240 乖離</div>
+            <div class="stat-tile-val" id="tileMaBias">-- / --</div>
+            <div class="stat-tile-note" id="tileMaNote">載入均線結構中</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">大盤成交量熱度</div>
+            <div class="stat-tile-val" id="tileVolumeHeat">-- 億</div>
+            <div class="stat-tile-note" id="tileVolumeNote">對比 20 日均量</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">近 5 日三大法人合計</div>
+            <div class="stat-tile-val" id="tileInst5d">-- 億</div>
+            <div class="stat-tile-note" id="tileInstNote">外資 / 投信動向</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">大盤融資餘額水位</div>
+            <div class="stat-tile-val" id="tileMargin">-- 億</div>
+            <div class="stat-tile-note" id="tileMarginNote">近 5 日 / 20 日增減</div>
+          </div>
+        </div>
+      </article>
+
+      <div class="grid-2">
+        <!-- 真實資金水位條 ＋ 可打勾分批減碼掛單表 -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">💧 真實資金水位 ＆ 分批減碼行動表</h2>
+              <p class="card-subtitle">勾選掛單即時模擬回收現金並連動調整真實持股水位（狀態自動保存於本機）</p>
+            </div>
+            <button type="button" class="btn" id="resetChecklistBtn" hidden>重設勾選</button>
+          </div>
+          <div id="waterAndChecklistContainer"></div>
+        </article>
+
+        <!-- 證交所最新內部人賣股＆高設質警報 -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🚨 證交所內部人賣股＆設質防雷快報</h2>
+              <p class="card-subtitle">即時串接 t187ap12_L 大股東申報轉讓與 t187ap11_L 董監設質比例</p>
+            </div>
+            <span class="badge badge-danger" id="insiderCountBadge">公開監控中</span>
+          </div>
+          <div id="morningInsiderContainer"></div>
+        </article>
+      </div>
+
+      <!-- 關鍵事件倒數計時 -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">⏳ 關鍵紀律事件倒數觀察窗</h2>
+            <p class="card-subtitle">鎖定月營收揭露節奏、核心除息現金流與台股 55 個月長波段景氣轉折窗</p>
+          </div>
+        </div>
+        <div class="grid-3" id="countdownContainer"></div>
+      </article>
+    </section>
+
+    <!-- ================================================================
+         分頁 2：獲利王（真實帳單照妖鏡 ＋ 6-2-2 模擬器）
+         ================================================================ -->
+    <section class="tab-panel" id="panel-profit" role="tabpanel">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🪞 真實帳單績效照妖鏡：三大部位殘酷對決</h2>
+            <p class="card-subtitle">拆解「成長核心 vs 收息防禦底座 vs 聽消息/景氣波段股」，找出真正幫你賺錢的引擎與拖油瓶</p>
+          </div>
+          <div id="portfolioTotalSummaryBadge"></div>
+        </div>
+        <div id="billMirrorContainer"></div>
+      </article>
+
+      <!-- 本機持股完整技術、估值與法人健檢明細 -->
+      <article class="card" id="holdingsDetailCard" hidden>
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📋 本機持股 × FinMind 五年估值位階＆均線籌碼總表</h2>
+            <p class="card-subtitle">整合收盤現價、帳面損益、5年 PE/PB 百分位、季線/年線乖離、1Y MDD、RSI14 與 20 日外資/投信買賣超</p>
+          </div>
+        </div>
+        <div class="table-scroll" id="holdingsFullTableWrap"></div>
+      </article>
+
+      <!-- 6-2-2 獲利最大化 5 年互動模擬器 -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🚀 6-2-2 獲利最大化 5 年資產複利互動模擬器</h2>
+            <p class="card-subtitle">60% 市值/AI成長核心 ＋ 20% 高息美債底座 ＋ 20% 紀律機動衛星 vs 散戶重倉波段股拖累對照</p>
+          </div>
+          <span class="badge badge-brand">即時參數推演</span>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="simInitialWan">起始總資產規模（萬元）</label>
+                <span class="num" id="simInitialWanVal">980 萬</span>
+              </div>
+              <input type="range" id="simInitialWan" min="50" max="3000" step="10" value="980" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="simMonthlyWan">每月持續投入新資金（萬元/月）</label>
+                <span class="num" id="simMonthlyWanVal">3.0 萬</span>
+              </div>
+              <input type="range" id="simMonthlyWan" min="0" max="20" step="0.5" value="3" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="simCoreRet">60% 成長核心預期年化報酬率（0050/2330）</label>
+                <span class="num" id="simCoreRetVal">12.5%</span>
+              </div>
+              <input type="range" id="simCoreRet" min="5" max="20" step="0.5" value="12.5" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="simBaseRet">20% 收息底座預期年化報酬率（高息/電信/債）</label>
+                <span class="num" id="simBaseRetVal">7.0%</span>
+              </div>
+              <input type="range" id="simBaseRet" min="3" max="12" step="0.5" value="7.0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="simSatRet">20% 紀律邊際加速＆低接衛星年化報酬率</label>
+                <span class="num" id="simSatRetVal">11.0%</span>
+              </div>
+              <input type="range" id="simSatRet" min="0" max="25" step="0.5" value="11.0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="simDragRet">對照組：未汰弱前（含重倉景氣循環股拖累）年化報酬</label>
+                <span class="num" id="simDragRetVal">5.5%</span>
+              </div>
+              <input type="range" id="simDragRet" min="-5" max="12" step="0.5" value="5.5" />
+            </div>
+          </div>
+
+          <div>
+            <div class="grid-2" id="sim622KpiRow" style="margin-bottom:12px;"></div>
+            <div class="svg-chart-box" id="sim622ChartBox"></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ================================================================
+         分頁 3：邊際雷達（全市場邊際加速榜 ＋ 內部人申報＆設質防雷表）
+         ================================================================ -->
+    <section class="tab-panel" id="panel-radar" role="tabpanel">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">⚡ 全市場「單月 YoY 大幅超越累計 YoY」邊際加速精銳股榜</h2>
+            <p class="card-subtitle" id="radarScanSubtitle">掃描上市櫃 1,900+ 檔月營收與 Q3 財報，自動排除建材營造與一次性交屋入帳假象</p>
+          </div>
+          <span class="badge badge-safe" id="radarQualifiedBadge">-- 檔精銳入選</span>
+        </div>
+
+        <div class="filter-bar">
+          <input type="search" id="radarSearchInput" class="input-control" placeholder="搜尋代號、名稱或產業..." style="min-width:210px;" />
+          <select id="radarIndustrySelect" class="select-control" aria-label="篩選產業">
+            <option value="ALL">全部非營建產業</option>
+          </select>
+          <select id="radarSortSelect" class="select-control" aria-label="排序依據">
+            <option value="accel_score">依綜合邊際加速評分排序</option>
+            <option value="accel_gap">依加速差 (單月YoY - 累計YoY) 排序</option>
+            <option value="monthly_yoy">依單月營收 YoY 排序</option>
+            <option value="op_margin">依 Q3 營業利益率排序</option>
+          </select>
+        </div>
+
+        <div class="table-scroll" id="marginalTableWrap"></div>
+      </article>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📢 證交所大股東 / 董事申報轉讓警報 (t187ap12_L)</h2>
+              <p class="card-subtitle">區分「一般交易直接賣壓」與「信託/贈與」，避開大股東逢高倒貨股</p>
+            </div>
+          </div>
+          <div class="table-scroll" id="insiderTransferTableWrap"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">💣 全市場董監高設質比例防雷榜 (t187ap11_L)</h2>
+              <p class="card-subtitle">大股東質押過高易於崩盤時引發斷頭連鎖賣壓，選股優先避開</p>
+            </div>
+          </div>
+          <div class="table-scroll" id="highPledgeTableWrap"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         分頁 4：穿透 X 光（ETF 拆解：表面帳單 vs 真實台積電/AI總曝險）
+         ================================================================ -->
+    <section class="tab-panel" id="panel-xray" role="tabpanel">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🔬 資產穿透 X 光：表面帳單占比 vs 穿透後真實曝險</h2>
+            <p class="card-subtitle">拆解 0050 / 0056 / 00919 / 00981A 底層持股，還原隱藏在 ETF 內的台積電與 AI 半導體真實權重</p>
+          </div>
+          <div class="segmented-switch" role="group" aria-label="切換穿透視角">
+            <button type="button" class="seg-btn" id="xraySurfaceBtn" data-mode="surface">表面帳單占比</button>
+            <button type="button" class="seg-btn active" id="xrayPenetratedBtn" data-mode="penetrated">穿透後真實曝險</button>
+          </div>
+        </div>
+        <div id="xrayComparisonContainer"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🧬 四大台股 ETF 成分股穿透結構拆解表</h2>
+            <p class="card-subtitle">檢視 0050、0056、00919、00981A 之台積電含金量、AI 電子比重與前八大核心成分股</p>
+          </div>
+        </div>
+        <div class="grid-2" id="etfAnatomyGrid"></div>
+      </article>
+    </section>
+
+    <!-- ================================================================
+         分頁 5：股息複利（1~12 月領息月曆 ＋ 股息領現 vs 回買 0050 十年試算）
+         ================================================================ -->
+    <section class="tab-panel" id="panel-dividend" role="tabpanel">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🗓️ 全年 1～12 月預估領息現金流月曆</h2>
+            <p class="card-subtitle">盤點半年配、季配與年配息時程，打造月月有現金流回買核心資產的滾雪球節奏</p>
+          </div>
+          <div id="dividendAnnualBadge"></div>
+        </div>
+        <div id="dividendSummaryRow" style="margin-bottom:16px;"></div>
+        <div class="calendar-grid" id="dividendCalendarGrid"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">❄️「股息領現花掉 vs 100% 自動回買 0050」10 年複利差距試算</h2>
+            <p class="card-subtitle">驗證現金股息再投入市值成長引擎（DRIP）在 10 年維度創造的指數級財富分水嶺</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="dripBaseWan">收息與持股本金規模（萬元）</label>
+                <span class="num" id="dripBaseWanVal">940 萬</span>
+              </div>
+              <input type="range" id="dripBaseWan" min="50" max="3000" step="10" value="940" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="dripAnnualDivWan">每年領取現金股息總額（萬元/年）</label>
+                <span class="num" id="dripAnnualDivWanVal">22.0 萬</span>
+              </div>
+              <input type="range" id="dripAnnualDivWan" min="2" max="150" step="0.5" value="22.0" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="drip0050Return">股息回買 0050 預期年化總報酬率</label>
+                <span class="num" id="drip0050ReturnVal">11.5%</span>
+              </div>
+              <input type="range" id="drip0050Return" min="5" max="18" step="0.5" value="11.5" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label-row">
+                <label for="dripDivGrowth">本金與股息自然年成長率</label>
+                <span class="num" id="dripDivGrowthVal">4.5%</span>
+              </div>
+              <input type="range" id="dripDivGrowth" min="0" max="10" step="0.5" value="4.5" />
+            </div>
+          </div>
+
+          <div>
+            <div class="grid-2" id="dripKpiRow" style="margin-bottom:12px;"></div>
+            <div class="svg-chart-box" id="dripChartBox"></div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- 手機版底部 5 分頁單手拇指導覽列 -->
+  <nav class="mobile-bottom-nav" id="mobileNav" aria-label="手機底部導覽">
+    <button type="button" class="mobile-tab-btn active" data-tab="morning" id="mtab-morning">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+      <span>晨報行動</span>
+    </button>
+    <button type="button" class="mobile-tab-btn" data-tab="profit" id="mtab-profit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>
+      <span>獲利王</span>
+    </button>
+    <button type="button" class="mobile-tab-btn" data-tab="radar" id="mtab-radar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>
+      <span>邊際雷達</span>
+    </button>
+    <button type="button" class="mobile-tab-btn" data-tab="xray" id="mtab-xray">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18M15 9h6M3 15h6"/></svg>
+      <span>穿透X光</span>
+    </button>
+    <button type="button" class="mobile-tab-btn" data-tab="dividend" id="mtab-dividend">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+      <span>股息複利</span>
+    </button>
+  </nav>
+
+  <!-- 本機 localStorage 匯入 / 備份 / 清除 隱私保險箱視窗 -->
+  <div class="modal-backdrop" id="vaultModal" role="dialog" aria-modal="true" aria-labelledby="vaultModalTitle">
+    <div class="modal-dialog">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <h2 id="vaultModalTitle" style="margin:0; font-size:1.12rem;">🔐 本機 localStorage 隱私部位保險箱</h2>
+        <button type="button" class="btn btn-icon" id="closeVaultModalBtn" aria-label="關閉視窗">✕</button>
+      </div>
+      <p class="muted" style="font-size:0.82rem; margin:8px 0 6px;">
+        所有個人持股、成本、機動現金與減碼掛單紀錄<strong>僅儲存在您目前手機或電腦瀏覽器的 localStorage</strong>，絕不會上傳至任何伺服器或 GitHub。支援直接貼上 <strong>Base64 專屬匯入碼</strong> 或 <strong>JSON 格式</strong>：
+      </p>
+      <textarea id="vaultImportTextarea" class="modal-textarea" placeholder="請在此貼上您的專屬 Base64 匯入碼或 JSON 明細..."></textarea>
+      <div id="vaultFeedbackMsg" style="font-size:0.82rem; min-height:20px;"></div>
+
+      <div class="modal-footer">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn" id="exportBase64Btn" title="將目前本機設定匯出為 Base64 以便同步至另一台裝置">📋 複製目前 Base64 碼</button>
+          <button type="button" class="btn btn-danger-outline" id="clearVaultBtn">🗑️ 清除本機個資</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn" id="cancelVaultBtn">取消</button>
+          <button type="button" class="btn btn-primary" id="saveVaultBtn">儲存並解鎖本機部位</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
