@@ -1,4 +1,4 @@
-# IsRight Lab · 祐見研究室
+# IsRight Lab · 祐見
 
 本專案採用 **「雲端公開市場觀測 ＋ 手機/電腦瀏覽器本機 `localStorage` 隱私分離」** 架構：
 
