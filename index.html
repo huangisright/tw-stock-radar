@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>台股獲利王 v3.2｜白話原理導讀＋視覺圖表雷達</title>
-  <meta name="description" content="台股獲利最大化個人入口：內建白話投資原理小教室、大盤120日均線量能圖、盈虧雙向瀑布圖、估值四象限氣泡圖、ETF穿透雙圓環與本機 localStorage 零個資隱私分離架構。" />
+  <title>IsRight Lab · 祐見研究室</title>
+  <meta name="description" content="IsRight Lab · 祐見研究室：個人數據觀測、視覺圖表與資產配置筆記（雲端零個資架構）。" />
   <meta name="theme-color" content="#0A101D" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="台股獲利王" />
+  <meta name="apple-mobile-web-app-title" content="IsRight Lab" />
 
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
@@ -25,9 +25,9 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-group">
-        <img src="./assets/icon-192.png" alt="台股獲利王圖示" class="brand-logo" width="34" height="34" />
+        <img src="./assets/icon-192.png" alt="IsRight Lab 圖示" class="brand-logo" width="34" height="34" />
         <div class="brand-titles">
-          <h1>台股獲利王 <span class="badge badge-brand">v3.2 白話導讀版</span></h1>
+          <h1>IsRight Lab <span class="badge badge-brand">祐見研究室</span></h1>
           <div class="brand-sub">
             <span id="headerDataTime">載入公開市場雷達中...</span>
           </div>
@@ -36,7 +36,7 @@
 
       <nav class="desktop-nav" id="desktopNav" aria-label="主要功能分頁">
         <button type="button" class="desktop-tab-btn active" data-tab="morning" id="dtab-morning">1. 晨報＆行動</button>
-        <button type="button" class="desktop-tab-btn" data-tab="profit" id="dtab-profit">2. 獲利王</button>
+        <button type="button" class="desktop-tab-btn" data-tab="profit" id="dtab-profit">2. 績效＆配置</button>
         <button type="button" class="desktop-tab-btn" data-tab="radar" id="dtab-radar">3. 邊際雷達</button>
         <button type="button" class="desktop-tab-btn" data-tab="xray" id="dtab-xray">4. 穿透X光</button>
         <button type="button" class="desktop-tab-btn" data-tab="dividend" id="dtab-dividend">5. 股息複利</button>
@@ -199,7 +199,7 @@
     </section>
 
     <!-- ================================================================
-         分頁 2：獲利王
+         分頁 2：績效＆配置
          ================================================================ -->
     <section class="tab-panel" id="panel-profit" role="tabpanel">
       <article class="card">
@@ -270,12 +270,12 @@
         <div class="table-scroll" id="holdingsFullTableWrap"></div>
       </article>
 
-      <!-- 6-2-2 獲利最大化 5 年互動模擬器 -->
+      <!-- 6-2-2 資產配置 5 年互動模擬器 -->
       <article class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🚀 6-2-2 獲利最大化 5 年資產複利互動模擬器</h2>
-            <p class="card-subtitle">拉動滑桿即時感受「6-2-2 紀律獲利王配置」與「重倉波段拖累組」五年財富開口差距</p>
+            <h2 class="card-title">🚀 6-2-2 紀律配置 5 年資產複利互動模擬器</h2>
+            <p class="card-subtitle">拉動滑桿即時感受「6-2-2 紀律核心配置」與「重倉波段拖累組」五年財富開口差距</p>
           </div>
           <button type="button" class="help-pill" data-concept="rule_622">📖 什麼是「6-2-2 黃金配置法則」？</button>
         </div>
@@ -548,7 +548,7 @@
     </button>
     <button type="button" class="mobile-tab-btn" data-tab="profit" id="mtab-profit">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>
-      <span>獲利王</span>
+      <span>績效配置</span>
     </button>
     <button type="button" class="mobile-tab-btn" data-tab="radar" id="mtab-radar">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>
