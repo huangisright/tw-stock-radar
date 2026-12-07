@@ -601,9 +601,12 @@
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
         <div class="segmented-switch" role="tablist">
-          <button type="button" class="seg-btn active" id="vaultTabFormBtn">✍️ 填表輸入／修改持股（免寫程式）</button>
-          <button type="button" class="seg-btn" id="vaultTabCodeBtn">📋 貼上或複製 Base64 匯入碼</button>
+          <button type="button" class="seg-btn active" id="vaultTabFormBtn">✍️ 填表輸入／修改持股</button>
+          <button type="button" class="seg-btn" id="vaultTabCodeBtn">📋 貼上 AI 產出碼 / Base64</button>
         </div>
+        <button type="button" class="help-pill" id="copyAiPromptBtn" title="複製提示詞貼給 ChatGPT 或 Gemini，上傳券商庫存截圖就能自動產出匯入碼！">
+          📸 複製「AI 截圖轉匯入碼」指令
+        </button>
       </div>
 
       <!-- 模式 A：視覺化填表輸入（適合家人直接填寫或日常調整股數） -->
@@ -626,9 +629,9 @@
       <!-- 模式 B：Base64 / JSON 匯入碼快速貼上與跨裝置同步 -->
       <div id="vaultCodePane" hidden>
         <p class="muted" style="font-size:0.79rem; margin:4px 0;">
-          若您已有專屬 <strong>Base64 匯入碼</strong>（或想把電腦設好的部位複製到自己手機），可直接在此貼上或複製：
+          支援直接貼上 <strong>AI 辨識券商截圖產出的 JSON</strong> 或 <strong>Base64 專屬備份碼</strong>（即使連同 AI 的 <code>```json</code> 框一起複製貼上也能自動解析）：
         </p>
-        <textarea id="vaultImportTextarea" class="modal-textarea" placeholder="請在此貼上專屬 Base64 匯入碼或 JSON 明細..."></textarea>
+        <textarea id="vaultImportTextarea" class="modal-textarea" placeholder="請在此貼上 AI 產出的 JSON 明細或 Base64 匯入碼..."></textarea>
       </div>
 
       <div id="vaultFeedbackMsg" style="font-size:0.82rem; min-height:20px;"></div>

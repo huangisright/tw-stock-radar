@@ -68,13 +68,25 @@
     return btoa(bin);
   }
 
+  function toCleanNumber(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    const s = String(v ?? '').replace(/,/g, '').replace(/[^\d.-]/g, '');
+    const n = Number(s);
+    return Number.isFinite(n) ? n : 0;
+  }
+
   function decodeImportPayload(rawInput) {
-    const trimmed = (rawInput || '').trim();
+    let trimmed = (rawInput || '').trim();
     if (!trimmed) throw new Error('請貼上匯入碼或 JSON 內容');
 
+    // 自動剝除 AI 常見的 ```json ... ``` 或 ``` ... ``` 外框
+    trimmed = trimmed.replace(/^```(?:json|text|base64)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
     let parsed = null;
-    if (trimmed.startsWith('{')) {
-      parsed = JSON.parse(trimmed);
+    const firstBrace = trimmed.indexOf('{');
+    const lastBrace = trimmed.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      parsed = JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
     } else {
       const cleanB64 = trimmed.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
       const bin = atob(cleanB64);
@@ -90,12 +102,16 @@
       throw new Error('格式驗證失敗：缺少 holdings 持股陣列');
     }
 
-    const cash = Math.max(0, Number(parsed.cash || 0));
+    const cash = Math.max(0, toCleanNumber(parsed.cash));
     const holdings = parsed.holdings.map((h) => {
-      const code = String(h.code || '').trim();
-      const shares = Number(h.shares || 0);
-      const totalCost = Number(h.totalCost || (shares * Number(h.avgCost || 0)) || 0);
-      const avgCost = Number(h.avgCost || (shares > 0 ? totalCost / shares : 0));
+      const code = String(h.code || '').trim().toUpperCase();
+      let shares = toCleanNumber(h.shares);
+      // 防呆：若 AI 誤填「張數」欄位 lots 而未填 shares
+      if (!shares && h.lots) shares = toCleanNumber(h.lots) * 1000;
+      const rawAvg = toCleanNumber(h.avgCost);
+      const rawTotal = toCleanNumber(h.totalCost);
+      const totalCost = rawTotal > 0 ? Math.round(rawTotal) : Math.round(shares * rawAvg);
+      const avgCost = rawAvg > 0 ? rawAvg : (shares > 0 ? totalCost / shares : 0);
       return {
         code,
         name: String(h.name || code).trim(),
@@ -2527,6 +2543,43 @@
 
     $('vaultTabFormBtn')?.addEventListener('click', () => setVaultPaneMode('form'));
     $('vaultTabCodeBtn')?.addEventListener('click', () => setVaultPaneMode('code'));
+
+    $('copyAiPromptBtn')?.addEventListener('click', async () => {
+      const aiPrompt = [
+        '請幫我辨識我上傳的「券商 App 股票庫存截圖」，轉成 IsRight Lab 專用的 JSON 匯入格式（請直接輸出純 JSON 程式碼區塊，不要加註解）：',
+        '',
+        '【重要換算規則】',
+        '1. shares 一律填「股數」（若截圖單位是「張」，1 張 = 1000 股；若是零股則照實填股數，不加逗號）。',
+        '2. avgCost 填「買進成交均價 / 成本均價」，totalCost 填「付出總成本」（若截圖只有其中一個，另一個請用 shares × avgCost 算出整數）。',
+        '3. cash 填我的「可用機動現金」（我稍後沒特別說的話先填 0）。',
+        '4. bucket 請依標的特性自動歸類為以下三選一：',
+        '   - "growth_core"（如 0050、006208、2330、2454、2317、主動成長ETF等市值/AI核心）',
+        '   - "dividend_base"（如 0056、00878、00919、金融股、電信民生股、美債ETF等收息防禦底座）',
+        '   - "swing_trade"（其他單一題材股、景氣循環股、中小型波段股）',
+        '',
+        '【請嚴格輸出以下 JSON 結構】',
+        '{',
+        '  "version": "3.0",',
+        '  "cash": 0,',
+        '  "holdings": [',
+        '    { "code": "0050", "name": "元大台灣50", "shares": 1000, "totalCost": 95000, "avgCost": 95.0, "bucket": "growth_core" }',
+        '  ]',
+        '}',
+      ].join('\n');
+
+      setVaultPaneMode('code');
+      const msg = $('vaultFeedbackMsg');
+      try {
+        await navigator.clipboard.writeText(aiPrompt);
+        msg.style.color = 'var(--tw-down)';
+        msg.textContent = '✅ 已複製 AI 截圖指令！請打開 ChatGPT 或 Gemini 貼上指令＋上傳券商庫存截圖，再將 AI 回傳結果貼回上方框框儲存即可！';
+      } catch (_) {
+        $('vaultImportTextarea').value = aiPrompt;
+        $('vaultImportTextarea').select();
+        msg.style.color = 'var(--brand-primary)';
+        msg.textContent = '已將 AI 截圖指令顯示於上方文字框，請全選複製貼給 AI，完成後再把 AI 產出的 JSON 貼回此處！';
+      }
+    });
 
     $('addHoldingRowBtn')?.addEventListener('click', () => {
       const wrap = $('vaultHoldingRowsWrap');
