@@ -72,6 +72,14 @@
       </div>
     </section>
 
+    <div class="reading-choice">
+      <label for="readingMode">閱讀方式</label>
+      <select id="readingMode" class="select-control">
+        <option value="brief">重點閱讀</option>
+        <option value="full">完整分析（展開所有明細）</option>
+      </select>
+    </div>
+
     <!-- ================================================================
          分頁 1：晨報 ＆ 行動
          ================================================================ -->
@@ -108,45 +116,48 @@
           <div class="guide-accordion-body"><p>季線是近 60 個交易日的平均收盤指數，年線用 240 日。指數可以同時低於季線、高於年線，表示短期與長期的位置不同。</p><p>下方柱子越高，當天成交金額越大。成交活絡時，仍要看收盤位置才能描述當天的走勢。</p></div>
         </details>
 
-        <div style="margin-bottom:16px;">
-          <div class="chart-panel" id="taiexHistoryChartPanel">
-            <div class="chart-panel-title">
-              <span>📈 TAIEX 近半年走勢 × 季線(MA60) / 年線(MA240) ＆ 量能熱度互動圖</span>
-              <span class="badge badge-brand">滑動檢視每日乖離</span>
+        <details class="analysis-detail">
+          <summary>大盤走勢與指標明細 · 季線、年線、成交金額、法人與融資</summary>
+          <div style="margin-bottom:16px;">
+            <div class="chart-panel" id="taiexHistoryChartPanel">
+              <div class="chart-panel-title">
+                <span>📈 TAIEX 近半年走勢 × 季線(MA60) / 年線(MA240) ＆ 量能熱度互動圖</span>
+                <span class="badge badge-brand">滑動檢視每日乖離</span>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-line" style="background:var(--brand-primary);"></span>加權收盤</span>
+                <span class="legend-item"><span class="legend-line" style="background:#f59e0b;"></span>季線 MA60</span>
+                <span class="legend-item"><span class="legend-line" style="background:#10b981;"></span>年線 MA240</span>
+                <span class="legend-item"><span class="legend-dot" style="background:rgba(56,189,248,0.5);"></span>成交金額(億)</span>
+              </div>
+              <div class="chart-live-readout" id="taiexHoverReadout">移動滑鼠或手指滑過圖表可檢視當日指數、季線/年線位置與量能</div>
+              <div class="interactive-svg-wrap" id="taiexHistorySvgWrap"></div>
             </div>
-            <div class="chart-legend">
-              <span class="legend-item"><span class="legend-line" style="background:var(--brand-primary);"></span>加權收盤</span>
-              <span class="legend-item"><span class="legend-line" style="background:#f59e0b;"></span>季線 MA60</span>
-              <span class="legend-item"><span class="legend-line" style="background:#10b981;"></span>年線 MA240</span>
-              <span class="legend-item"><span class="legend-dot" style="background:rgba(56,189,248,0.5);"></span>成交金額(億)</span>
-            </div>
-            <div class="chart-live-readout" id="taiexHoverReadout">移動滑鼠或手指滑過圖表可檢視當日指數、季線/年線位置與量能</div>
-            <div class="interactive-svg-wrap" id="taiexHistorySvgWrap"></div>
           </div>
-        </div>
 
-        <div class="grid-4" id="taiexMetricsGrid">
-          <div class="stat-tile">
-            <div class="stat-tile-label">季線 MA60 / 年線 MA240 乖離 <button type="button" class="th-help" data-concept="ma_bias" title="看懂乖離率">?</button></div>
-            <div class="stat-tile-val" id="tileMaBias">-- / --</div>
-            <div class="stat-tile-note" id="tileMaNote">載入均線結構中</div>
+          <div class="grid-4" id="taiexMetricsGrid">
+            <div class="stat-tile">
+              <div class="stat-tile-label">季線 MA60 / 年線 MA240 乖離 <button type="button" class="th-help" data-concept="ma_bias" title="看懂乖離率">?</button></div>
+              <div class="stat-tile-val" id="tileMaBias">-- / --</div>
+              <div class="stat-tile-note" id="tileMaNote">載入均線結構中</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-tile-label">大盤成交量熱度 <button type="button" class="th-help" data-concept="market_chips" title="看懂量能比">?</button></div>
+              <div class="stat-tile-val" id="tileVolumeHeat">-- 億</div>
+              <div class="stat-tile-note" id="tileVolumeNote">對比 20 日均量</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-tile-label">近 5 日三大法人合計 <button type="button" class="th-help" data-concept="market_chips" title="看懂三大法人">?</button></div>
+              <div class="stat-tile-val" id="tileInst5d">-- 億</div>
+              <div class="stat-tile-note" id="tileInstNote">外資 / 投信動向</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-tile-label">大盤融資餘額水位 <button type="button" class="th-help" data-concept="market_chips" title="看懂融資餘額">?</button></div>
+              <div class="stat-tile-val" id="tileMargin">-- 億</div>
+              <div class="stat-tile-note" id="tileMarginNote">近 5 日 / 20 日增減</div>
+            </div>
           </div>
-          <div class="stat-tile">
-            <div class="stat-tile-label">大盤成交量熱度 <button type="button" class="th-help" data-concept="market_chips" title="看懂量能比">?</button></div>
-            <div class="stat-tile-val" id="tileVolumeHeat">-- 億</div>
-            <div class="stat-tile-note" id="tileVolumeNote">對比 20 日均量</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile-label">近 5 日三大法人合計 <button type="button" class="th-help" data-concept="market_chips" title="看懂三大法人">?</button></div>
-            <div class="stat-tile-val" id="tileInst5d">-- 億</div>
-            <div class="stat-tile-note" id="tileInstNote">外資 / 投信動向</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile-label">大盤融資餘額水位 <button type="button" class="th-help" data-concept="market_chips" title="看懂融資餘額">?</button></div>
-            <div class="stat-tile-val" id="tileMargin">-- 億</div>
-            <div class="stat-tile-note" id="tileMarginNote">近 5 日 / 20 日增減</div>
-          </div>
-        </div>
+        </details>
       </article>
 
       <div class="grid-2">
@@ -225,108 +236,115 @@
         <div id="billMirrorContainer"></div>
       </article>
 
-      <!-- 五年 PE 估值位階 × 季線乖離 四象限氣泡雷達圖 -->
-      <article class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">股價位置與歷史本益比</h2>
-            <p class="card-subtitle">往右代表本益比在自身歷史中較高；往上代表股價高於季線。</p>
-          </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <button type="button" class="help-pill" data-concept="pe_pb_mdd_rsi">📖 看懂 PE/PB 位階・MDD・RSI</button>
-            <span class="badge badge-brand" id="quadrantModeBadge">市場代表龍頭象限</span>
-          </div>
-        </div>
+      <details class="analysis-detail">
+        <summary>估值與趨勢 · 本益比歷史位置、季線乖離</summary>
 
-        <details class="guide-accordion">
-          <summary>怎麼讀四個區塊？</summary>
-          <div class="guide-accordion-body"><p>先看左右：同一家公司目前的本益比，在自身歷史中相對偏低或偏高。再看上下：股價高於或低於季線。</p><p>例如右上代表本益比和股價位置都偏高。想了解原因，可以查最近的獲利是否也有成長。</p></div>
-        </details>
-
-        <div class="chart-panel">
-          <div class="interactive-svg-wrap" id="valuationQuadrantSvgWrap"></div>
-        </div>
-      </article>
-
-      <!-- 本機持股完整技術、估值與法人健檢明細 -->
-      <article class="card" id="holdingsDetailCard" hidden>
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">持股指標明細</h2>
-            <p class="card-subtitle">點欄名旁的問號查看指標的意思。</p>
-          </div>
-          <button type="button" class="help-pill" data-concept="pe_pb_mdd_rsi">📖 表格指標白話說明</button>
-        </div>
-        <div class="table-scroll" id="holdingsFullTableWrap"></div>
-      </article>
-
-      <!-- 6-2-2 資產配置 5 年互動模擬器 -->
-      <article class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">兩種配置，五年後差多少？</h2>
-            <p class="card-subtitle">調整投入金額與假設報酬率，比較兩種情境。</p>
-          </div>
-          <button type="button" class="help-pill" data-concept="rule_622">📖 什麼是「六成、兩成、兩成配置」？</button>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="simInitialWan">起始總資產規模（萬元）</label>
-                <span class="num" id="simInitialWanVal">980 萬</span>
-              </div>
-              <input type="range" id="simInitialWan" min="50" max="3000" step="10" value="980" />
+        <!-- 五年 PE 估值位階 × 季線乖離 四象限氣泡雷達圖 -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">股價位置與歷史本益比</h2>
+              <p class="card-subtitle">往右代表本益比在自身歷史中較高；往上代表股價高於季線。</p>
             </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="simMonthlyWan">每月持續投入新資金（萬元/月）</label>
-                <span class="num" id="simMonthlyWanVal">3.0 萬</span>
-              </div>
-              <input type="range" id="simMonthlyWan" min="0" max="20" step="0.5" value="3" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="simCoreRet">60% 成長核心預期年化報酬率（0050/2330）</label>
-                <span class="num" id="simCoreRetVal">12.5%</span>
-              </div>
-              <input type="range" id="simCoreRet" min="5" max="20" step="0.5" value="12.5" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="simBaseRet">20% 收息底座預期年化報酬率（高息/電信/債）</label>
-                <span class="num" id="simBaseRetVal">7.0%</span>
-              </div>
-              <input type="range" id="simBaseRet" min="3" max="12" step="0.5" value="7.0" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="simSatRet">20% 紀律邊際加速＆低接衛星年化報酬率</label>
-                <span class="num" id="simSatRetVal">11.0%</span>
-              </div>
-              <input type="range" id="simSatRet" min="0" max="25" step="0.5" value="11.0" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="simDragRet">對照組：未汰弱前（含重倉景氣循環股拖累）年化報酬</label>
-                <span class="num" id="simDragRetVal">5.5%</span>
-              </div>
-              <input type="range" id="simDragRet" min="-5" max="12" step="0.5" value="5.5" />
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <button type="button" class="help-pill" data-concept="pe_pb_mdd_rsi">📖 看懂 PE/PB 位階・MDD・RSI</button>
+              <span class="badge badge-brand" id="quadrantModeBadge">市場代表龍頭象限</span>
             </div>
           </div>
 
-          <div>
-            <div class="grid-2" id="sim622KpiRow" style="margin-bottom:12px;"></div>
-            <div class="svg-chart-box" id="sim622ChartBox"></div>
+          <details class="guide-accordion">
+            <summary>怎麼讀四個區塊？</summary>
+            <div class="guide-accordion-body"><p>先看左右：同一家公司目前的本益比，在自身歷史中相對偏低或偏高。再看上下：股價高於或低於季線。</p><p>例如右上代表本益比和股價位置都偏高。想了解原因，可以查最近的獲利是否也有成長。</p></div>
+          </details>
+
+          <div class="chart-panel">
+            <div class="interactive-svg-wrap" id="valuationQuadrantSvgWrap"></div>
           </div>
-        </div>
-      </article>
+        </article>
+
+      </details>
+      <details class="analysis-detail">
+        <summary>持股數據與配置試算 · RSI、最大跌幅、五年報酬情境</summary>
+        <!-- 本機持股完整技術、估值與法人健檢明細 -->
+        <article class="card" id="holdingsDetailCard" hidden>
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">持股指標明細</h2>
+              <p class="card-subtitle">點欄名旁的問號查看指標的意思。</p>
+            </div>
+            <button type="button" class="help-pill" data-concept="pe_pb_mdd_rsi">📖 表格指標白話說明</button>
+          </div>
+          <div class="table-scroll" id="holdingsFullTableWrap"></div>
+        </article>
+
+        <!-- 6-2-2 資產配置 5 年互動模擬器 -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">兩種配置，五年後差多少？</h2>
+              <p class="card-subtitle">調整投入金額與假設報酬率，比較兩種情境。</p>
+            </div>
+            <button type="button" class="help-pill" data-concept="rule_622">📖 什麼是「六成、兩成、兩成配置」？</button>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="simInitialWan">起始總資產規模（萬元）</label>
+                  <span class="num" id="simInitialWanVal">980 萬</span>
+                </div>
+                <input type="range" id="simInitialWan" min="50" max="3000" step="10" value="980" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="simMonthlyWan">每月持續投入新資金（萬元/月）</label>
+                  <span class="num" id="simMonthlyWanVal">3.0 萬</span>
+                </div>
+                <input type="range" id="simMonthlyWan" min="0" max="20" step="0.5" value="3" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="simCoreRet">60% 成長核心預期年化報酬率（0050/2330）</label>
+                  <span class="num" id="simCoreRetVal">12.5%</span>
+                </div>
+                <input type="range" id="simCoreRet" min="5" max="20" step="0.5" value="12.5" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="simBaseRet">20% 收息底座預期年化報酬率（高息/電信/債）</label>
+                  <span class="num" id="simBaseRetVal">7.0%</span>
+                </div>
+                <input type="range" id="simBaseRet" min="3" max="12" step="0.5" value="7.0" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="simSatRet">20% 紀律邊際加速＆低接衛星年化報酬率</label>
+                  <span class="num" id="simSatRetVal">11.0%</span>
+                </div>
+                <input type="range" id="simSatRet" min="0" max="25" step="0.5" value="11.0" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="simDragRet">對照組：未汰弱前（含重倉景氣循環股拖累）年化報酬</label>
+                  <span class="num" id="simDragRetVal">5.5%</span>
+                </div>
+                <input type="range" id="simDragRet" min="-5" max="12" step="0.5" value="5.5" />
+              </div>
+            </div>
+
+            <div>
+              <div class="grid-2" id="sim622KpiRow" style="margin-bottom:12px;"></div>
+              <div class="svg-chart-box" id="sim622ChartBox"></div>
+            </div>
+          </div>
+        </article>
+      </details>
     </section>
 
     <!-- ================================================================
@@ -351,11 +369,6 @@
           <div class="guide-accordion-body"><p>單月年增率比較今年和去年同一個月；累計年增率比較兩年從一月到當月的營收總額。</p><p>單月成長更快可能來自新訂單，也可能是去年同期營收偏低。追蹤下期營收與公司說明，才能分辨。</p></div>
         </details>
 
-        <div class="grid-2" style="margin-bottom:16px;">
-          <div class="chart-panel" id="marginalDualBarPanel"></div>
-          <div class="chart-panel" id="marginalScatterPanel"></div>
-        </div>
-
         <div class="filter-bar">
           <input type="search" id="radarSearchInput" class="input-control" placeholder="搜尋代號、名稱或產業..." style="min-width:210px;" />
           <select id="radarIndustrySelect" class="select-control" aria-label="篩選產業">
@@ -369,7 +382,12 @@
           </select>
         </div>
 
-        <div class="table-scroll" id="marginalTableWrap"></div>
+        <div class="chart-panel" id="marginalDualBarPanel"></div>
+        <details class="analysis-detail">
+          <summary>入選公司完整比較 · 營益率、每股盈餘、估值與籌碼</summary>
+          <div class="chart-panel" id="marginalScatterPanel"></div>
+          <div class="table-scroll" id="marginalTableWrap"></div>
+        </details>
       </article>
 
       <div class="grid-2">
@@ -427,17 +445,20 @@
         <div id="xrayComparisonContainer"></div>
       </article>
 
-      <article class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">四檔 ETF 裡各有哪些公司？</h2>
-            <p class="card-subtitle">依本站設定的成分權重估算；實際比重會隨價格與換股變動。</p>
+      <details class="analysis-detail">
+        <summary>ETF 成分明細 · 產業比重與個別公司權重</summary>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">四檔 ETF 裡各有哪些公司？</h2>
+              <p class="card-subtitle">依本站設定的成分權重估算；實際比重會隨價格與換股變動。</p>
+            </div>
+            <button type="button" class="help-pill" data-concept="etf_types">📖 市值型 vs 高股息 vs 主動型 ETF 差在哪？</button>
           </div>
-          <button type="button" class="help-pill" data-concept="etf_types">📖 市值型 vs 高股息 vs 主動型 ETF 差在哪？</button>
-        </div>
-        <div class="chart-panel" id="etfStackedChartPanel" style="margin-bottom:16px;"></div>
-        <div class="grid-2" id="etfAnatomyGrid"></div>
-      </article>
+          <div class="chart-panel" id="etfStackedChartPanel" style="margin-bottom:16px;"></div>
+          <div class="grid-2" id="etfAnatomyGrid"></div>
+        </article>
+      </details>
     </section>
 
     <!-- ================================================================
@@ -458,64 +479,70 @@
         </div>
         <div id="dividendSummaryRow" style="margin-bottom:16px;"></div>
         <div class="chart-panel" id="dividendBarChartPanel" style="margin-bottom:16px;"></div>
-        <div class="calendar-grid" id="dividendCalendarGrid"></div>
-      </article>
-
-      <article class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">股息花用或再投入，十年後差多少？</h2>
-            <p class="card-subtitle">調整股息與報酬率假設，比較兩種做法留下的投資資產。</p>
-          </div>
-          <button type="button" class="help-pill" data-concept="drip_compound">📖 為什麼「高息股領息回買 0050」威力這麼大？</button>
-        </div>
-
-        <details class="guide-accordion">
-          <summary>兩條試算線差在哪裡？</summary>
-          <div class="guide-accordion-body"><p>一條線假設每年把股息花掉，另一條線假設用全部股息買進 0050。圖比較的是期末仍持有的資產。</p><p>先調低假設報酬率，再看差距變化。已經花用的股息也有用途，這張圖只計算投資帳戶。</p></div>
+        <details class="analysis-detail">
+          <summary>每月明細 · 展開領息月曆</summary>
+          <div class="calendar-grid" id="dividendCalendarGrid"></div>
         </details>
-
-        <div class="grid-2">
-          <div>
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="dripBaseWan">收息與持股本金規模（萬元）</label>
-                <span class="num" id="dripBaseWanVal">940 萬</span>
-              </div>
-              <input type="range" id="dripBaseWan" min="50" max="3000" step="10" value="940" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="dripAnnualDivWan">每年領取現金股息總額（萬元/年）</label>
-                <span class="num" id="dripAnnualDivWanVal">22.0 萬</span>
-              </div>
-              <input type="range" id="dripAnnualDivWan" min="2" max="150" step="0.5" value="22.0" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="drip0050Return">股息回買 0050 預期年化總報酬率</label>
-                <span class="num" id="drip0050ReturnVal">11.5%</span>
-              </div>
-              <input type="range" id="drip0050Return" min="5" max="18" step="0.5" value="11.5" />
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label-row">
-                <label for="dripDivGrowth">本金與股息自然年成長率</label>
-                <span class="num" id="dripDivGrowthVal">4.5%</span>
-              </div>
-              <input type="range" id="dripDivGrowth" min="0" max="10" step="0.5" value="4.5" />
-            </div>
-          </div>
-
-          <div>
-            <div class="grid-2" id="dripKpiRow" style="margin-bottom:12px;"></div>
-            <div class="svg-chart-box" id="dripChartBox"></div>
-          </div>
-        </div>
       </article>
+
+      <details class="analysis-detail">
+        <summary>股息再投入 · 十年情境試算與報酬率假設</summary>
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">股息花用或再投入，十年後差多少？</h2>
+              <p class="card-subtitle">調整股息與報酬率假設，比較兩種做法留下的投資資產。</p>
+            </div>
+            <button type="button" class="help-pill" data-concept="drip_compound">📖 為什麼「高息股領息回買 0050」威力這麼大？</button>
+          </div>
+
+          <details class="guide-accordion">
+            <summary>兩條試算線差在哪裡？</summary>
+            <div class="guide-accordion-body"><p>一條線假設每年把股息花掉，另一條線假設用全部股息買進 0050。圖比較的是期末仍持有的資產。</p><p>先調低假設報酬率，再看差距變化。已經花用的股息也有用途，這張圖只計算投資帳戶。</p></div>
+          </details>
+
+          <div class="grid-2">
+            <div>
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="dripBaseWan">收息與持股本金規模（萬元）</label>
+                  <span class="num" id="dripBaseWanVal">940 萬</span>
+                </div>
+                <input type="range" id="dripBaseWan" min="50" max="3000" step="10" value="940" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="dripAnnualDivWan">每年領取現金股息總額（萬元/年）</label>
+                  <span class="num" id="dripAnnualDivWanVal">22.0 萬</span>
+                </div>
+                <input type="range" id="dripAnnualDivWan" min="2" max="150" step="0.5" value="22.0" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="drip0050Return">股息回買 0050 預期年化總報酬率</label>
+                  <span class="num" id="drip0050ReturnVal">11.5%</span>
+                </div>
+                <input type="range" id="drip0050Return" min="5" max="18" step="0.5" value="11.5" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="dripDivGrowth">本金與股息自然年成長率</label>
+                  <span class="num" id="dripDivGrowthVal">4.5%</span>
+                </div>
+                <input type="range" id="dripDivGrowth" min="0" max="10" step="0.5" value="4.5" />
+              </div>
+            </div>
+
+            <div>
+              <div class="grid-2" id="dripKpiRow" style="margin-bottom:12px;"></div>
+              <div class="svg-chart-box" id="dripChartBox"></div>
+            </div>
+          </div>
+        </article>
+      </details>
     </section>
   </main>
 

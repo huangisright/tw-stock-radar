@@ -1628,3 +1628,28 @@ details.guide-accordion[open] summary::after {
   .card .badge { max-width: 100%; white-space: normal; }
   .bucket-card { min-width: 0; overflow-x: auto; }
 }
+
+.reading-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .65rem;
+  margin: 0 0 .85rem;
+  font-size: .9rem;
+}
+.analysis-detail {
+  margin: 1rem 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.analysis-detail > summary {
+  padding: 1rem;
+  color: var(--brand-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+.analysis-detail[open] { padding: 0 .85rem .85rem; }
+.analysis-detail[open] > summary { padding-inline: .15rem; }
+.analysis-detail > :last-child { margin-bottom: 0; }

@@ -9,6 +9,7 @@
   const STORAGE_KEYS = {
     PROFILE: 'tw_stock_radar_profile_v3',
     CHECKED: 'tw_stock_radar_checked_v3',
+    READING_MODE: 'tw_stock_radar_reading_mode',
     THEME: 'tw_stock_radar_theme_v3',
   };
 
@@ -2735,6 +2736,21 @@
   async function init() {
     loadLocalStorageState();
     bindEvents();
+    const readingMode = $('readingMode');
+    const applyReadingMode = () => {
+      document.querySelectorAll('.analysis-detail').forEach(detail => {
+        detail.open = readingMode.value === 'full';
+      });
+    };
+    try {
+      if (localStorage.getItem(STORAGE_KEYS.READING_MODE) === 'full') readingMode.value = 'full';
+    } catch { /* Reading mode still works without storage. */ }
+    applyReadingMode();
+    readingMode.addEventListener('change', () => {
+      applyReadingMode();
+      try { localStorage.setItem(STORAGE_KEYS.READING_MODE, readingMode.value); }
+      catch { /* Keep the selection for this visit. */ }
+    });
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
