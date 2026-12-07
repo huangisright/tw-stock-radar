@@ -1060,3 +1060,242 @@ input[type="range"] {
   gap: 8px;
   margin-top: 14px;
 }
+
+/* ==========================================================================
+   視覺化互動圖表系統 (v3.1 Visual Upgrade — Dark & Light 雙主題自適應)
+   ========================================================================== */
+.chart-panel {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  position: relative;
+}
+
+.chart-panel-title {
+  margin: 0 0 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chart-panel-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.legend-line {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.interactive-svg-wrap {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.interactive-svg-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.chart-live-readout {
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+}
+
+/* 正負雙向盈虧貢獻橫條圖 (Diverging Bar) */
+.diverging-row {
+  display: grid;
+  grid-template-columns: 112px 1fr 94px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.16);
+  font-size: 0.8rem;
+}
+
+.diverging-row:last-child {
+  border-bottom: none;
+}
+
+.diverging-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.diverging-track {
+  position: relative;
+  height: 16px;
+  background: var(--bg-surface-muted);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.diverging-zero {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--border-strong);
+  z-index: 2;
+}
+
+.diverging-bar-pos {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.72), var(--tw-up));
+  border-radius: 0 5px 5px 0;
+  transition: width 0.35s ease;
+}
+
+.diverging-bar-neg {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: linear-gradient(270deg, rgba(16, 185, 129, 0.72), var(--tw-down));
+  border-radius: 5px 0 0 5px;
+  transition: width 0.35s ease;
+}
+
+/* 雙軌邊際加速橫條對比 */
+.dual-bar-row {
+  margin-bottom: 10px;
+}
+
+.dual-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  margin-bottom: 3px;
+}
+
+.dual-bar-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dual-bar-line {
+  height: 8px;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* 100% 堆疊結構橫條 (ETF X-Ray) */
+.stacked-bar-row {
+  margin-bottom: 14px;
+}
+
+.stacked-bar-track {
+  height: 22px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.stacked-seg {
+  height: 100%;
+  transition: width 0.35s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: #fff;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* 雙圓環甜甜圈並排 */
+.dual-donut-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+@media (min-width: 720px) {
+  .dual-donut-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.donut-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+/* 全域懸浮圖表提示框 */
+.chart-floating-tip {
+  position: fixed;
+  z-index: 120;
+  pointer-events: none;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--brand-primary);
+  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  max-width: 250px;
+  display: none;
+}
+

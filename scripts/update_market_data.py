@@ -796,6 +796,27 @@ def fetch_taiex_radar(today: datetime.date):
             f"建議可將持股水位逐步拉升至 {equity_pct}%，動用機動現金分批買進 0050 與高邊際加速龍頭。"
         )
 
+    # 輸出近 120 個交易日走勢與均線序列供前端繪製互動走勢＋量能圖
+    valid_rows = [r for r in p_rows if to_float(r.get("close"))]
+    history_120d = []
+    start_idx = max(0, len(valid_rows) - 120)
+    all_c = [to_float(r.get("close")) for r in valid_rows]
+    for idx in range(start_idx, len(valid_rows)):
+        r = valid_rows[idx]
+        c_val = round(all_c[idx], 2)
+        m20_v = round(sum(all_c[idx - 19 : idx + 1]) / 20.0, 2) if idx >= 19 else None
+        m60_v = round(sum(all_c[idx - 59 : idx + 1]) / 60.0, 2) if idx >= 59 else None
+        m240_v = round(sum(all_c[idx - 239 : idx + 1]) / 240.0, 2) if idx >= 239 else None
+        t_yi = round((to_float(r.get("Trading_money"), 0.0) or 0.0) / 1e8, 1)
+        history_120d.append([
+            str(r.get("date", ""))[-8:],  # YY-MM-DD or YYYY-MM-DD tail
+            c_val,
+            m20_v,
+            m60_v,
+            m240_v,
+            t_yi,
+        ])
+
     return {
         "date": latest_date,
         "close": cur_close,
@@ -827,6 +848,7 @@ def fetch_taiex_radar(today: datetime.date):
         "status_badge": status_badge,
         "morning_verdict": verdict,
         "factors": factors,
+        "history_120d": history_120d,
     }
 
 

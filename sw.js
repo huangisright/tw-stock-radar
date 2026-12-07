@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tw-stock-radar-v3.0.1';
+const CACHE_NAME = 'tw-stock-radar-v3.1.0';
 const STATIC_ASSETS = [
   './',
   './index.html',

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>台股獲利王 v3.0｜雲端零個資市場雷達＆本機決策入口</title>
-  <meta name="description" content="台股獲利最大化個人入口 v3.0：整合 TWSE/TPEx 全市場邊際加速飆股雷達、內部人申報防雷、ETF 穿透 X 光與本機 localStorage 零個資隱私分離架構。" />
+  <title>台股獲利王 v3.1｜雲端零個資視覺雷達＆本機決策入口</title>
+  <meta name="description" content="台股獲利最大化個人入口：整合大盤120日均線量能圖、盈虧雙向瀑布圖、估值四象限氣泡圖、ETF穿透雙圓環與本機 localStorage 零個資隱私分離架構。" />
   <meta name="theme-color" content="#0A101D" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -27,7 +27,7 @@
       <div class="brand-group">
         <img src="./assets/icon-192.png" alt="台股獲利王圖示" class="brand-logo" width="34" height="34" />
         <div class="brand-titles">
-          <h1>台股獲利王 <span class="badge badge-brand">v3.0</span></h1>
+          <h1>台股獲利王 <span class="badge badge-brand">v3.1 視覺圖表版</span></h1>
           <div class="brand-sub">
             <span id="headerDataTime">載入公開市場雷達中...</span>
           </div>
@@ -61,7 +61,7 @@
     <!-- 雲端零個資狀態列 -->
     <section class="privacy-banner locked" id="privacyBanner" aria-live="polite">
       <div class="privacy-banner-text" id="privacyBannerText">
-        <span>🛡️ <strong>雲端零個資公開模式</strong>：公開倉庫不含任何個人股數、成本或現金。貼上本機匯入碼即可在瀏覽器解鎖專屬診斷。</span>
+        <span>🛡️ <strong>雲端零個資公開模式</strong>：公開倉庫不含任何個人股數、成本或現金。貼上本機匯入碼即可在瀏覽器解鎖專屬視覺圖表。</span>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn btn-primary" id="bannerImportBtn">貼上本機匯入碼</button>
@@ -69,10 +69,9 @@
     </section>
 
     <!-- ================================================================
-         分頁 1：晨報 ＆ 行動
+         分頁 1：晨報 ＆ 行動（含大盤溫度儀表＋120日均線量能互動圖＋資金配置圓環）
          ================================================================ -->
     <section class="tab-panel active" id="panel-morning" role="tabpanel">
-      <!-- 10 秒晨間結論大字卡 -->
       <article class="card hero-verdict-card" id="morningHeroCard">
         <div class="verdict-top-row">
           <div>
@@ -92,6 +91,26 @@
 
         <div class="verdict-big-copy" id="morningVerdictCopy">
           正在同步證交所與 FinMind 最新收盤水位與三大法人籌碼結論...
+        </div>
+
+        <!-- 新增：大盤近半年走勢×季線/年線＆量能熱度圖 ＋ 多空溫度計儀表盤 -->
+        <div class="grid-2" style="margin-bottom:16px; grid-template-columns: 1fr;">
+          <div id="morningVisualTopGrid" style="display:grid; grid-template-columns: 1fr; gap:14px;">
+            <div class="chart-panel" id="taiexHistoryChartPanel">
+              <div class="chart-panel-title">
+                <span>📈 TAIEX 近半年走勢 × 季線(MA60) / 年線(MA240) ＆ 量能熱度互動圖</span>
+                <span class="badge badge-brand">滑動檢視每日乖離</span>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-line" style="background:var(--brand-primary);"></span>加權收盤</span>
+                <span class="legend-item"><span class="legend-line" style="background:#f59e0b;"></span>季線 MA60</span>
+                <span class="legend-item"><span class="legend-line" style="background:#10b981;"></span>年線 MA240</span>
+                <span class="legend-item"><span class="legend-dot" style="background:rgba(56,189,248,0.5);"></span>成交金額(億)</span>
+              </div>
+              <div class="chart-live-readout" id="taiexHoverReadout">移動滑鼠或手指滑過圖表可檢視當日指數、季線/年線位置與量能</div>
+              <div class="interactive-svg-wrap" id="taiexHistorySvgWrap"></div>
+            </div>
+          </div>
         </div>
 
         <div class="grid-4" id="taiexMetricsGrid">
@@ -119,15 +138,16 @@
       </article>
 
       <div class="grid-2">
-        <!-- 真實資金水位條 ＋ 可打勾分批減碼掛單表 -->
+        <!-- 真實資金水位圓環＆對比圖 ＋ 可打勾分批減碼掛單表 -->
         <article class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">💧 真實資金水位 ＆ 分批減碼行動表</h2>
-              <p class="card-subtitle">勾選掛單即時模擬回收現金並連動調整真實持股水位（狀態自動保存於本機）</p>
+              <h2 class="card-title">💧 真實資金水位圖 ＆ 分批減碼行動表</h2>
+              <p class="card-subtitle">打勾掛單即時驅動「水位甜甜圈＆安全線對比圖」動態變化（狀態存於本機）</p>
             </div>
             <button type="button" class="btn" id="resetChecklistBtn" hidden>重設勾選</button>
           </div>
+          <div id="waterVisualGaugeWrap" style="margin-bottom:14px;"></div>
           <div id="waterAndChecklistContainer"></div>
         </article>
 
@@ -148,8 +168,8 @@
       <article class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">⏳ 關鍵紀律事件倒數觀察窗</h2>
-            <p class="card-subtitle">鎖定月營收揭露節奏、核心除息現金流與台股 55 個月長波段景氣轉折窗</p>
+            <h2 class="card-title">⏳ 關鍵紀律事件倒數進度窗</h2>
+            <p class="card-subtitle">視覺化掌握月營收揭露節奏、核心除息日與台股 55 個月長波段景氣進度條</p>
           </div>
         </div>
         <div class="grid-3" id="countdownContainer"></div>
@@ -157,18 +177,39 @@
     </section>
 
     <!-- ================================================================
-         分頁 2：獲利王（真實帳單照妖鏡 ＋ 6-2-2 模擬器）
+         分頁 2：獲利王（盈虧雙向瀑布圖 ＋ 三大部位對比柱圖 ＋ 估值四象限氣泡圖 ＋ 6-2-2 模擬圖）
          ================================================================ -->
     <section class="tab-panel" id="panel-profit" role="tabpanel">
       <article class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🪞 真實帳單績效照妖鏡：三大部位殘酷對決</h2>
-            <p class="card-subtitle">拆解「成長核心 vs 收息防禦底座 vs 聽消息/景氣波段股」，找出真正幫你賺錢的引擎與拖油瓶</p>
+            <h2 class="card-title">🪞 真實帳單績效照妖鏡：視覺化盈虧功臣與失血點</h2>
+            <p class="card-subtitle">一眼感受「成長核心 vs 收息防禦底座 vs 聽消息波段股」誰在創造複利、誰在拖累報酬</p>
           </div>
           <div id="portfolioTotalSummaryBadge"></div>
         </div>
+
+        <!-- 新增：三大部位成本vs市值對比柱狀圖 ＋ 個股正負雙向盈虧貢獻橫條瀑布圖 -->
+        <div class="grid-2" id="profitVisualChartsRow" style="margin-bottom:16px;">
+          <div class="chart-panel" id="bucketGroupedChartPanel"></div>
+          <div class="chart-panel" id="pnlWaterfallChartPanel"></div>
+        </div>
+
         <div id="billMirrorContainer"></div>
+      </article>
+
+      <!-- 新增：五年 PE 估值位階 × 季線乖離 四象限氣泡雷達圖 -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🎯 五年 PE 估值百分位 × 季線乖離「四象限強弱氣泡圖」</h2>
+            <p class="card-subtitle">X 軸：5 年歷史本益比位階（左便宜 ➔ 右昂貴）｜Y 軸：季線 MA60 乖離率（上強勢 ➔ 下破線）｜氣泡大小：市值權重</p>
+          </div>
+          <span class="badge badge-brand" id="quadrantModeBadge">市場代表龍頭象限</span>
+        </div>
+        <div class="chart-panel">
+          <div class="interactive-svg-wrap" id="valuationQuadrantSvgWrap"></div>
+        </div>
       </article>
 
       <!-- 本機持股完整技術、估值與法人健檢明細 -->
@@ -187,9 +228,9 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">🚀 6-2-2 獲利最大化 5 年資產複利互動模擬器</h2>
-            <p class="card-subtitle">60% 市值/AI成長核心 ＋ 20% 高息美債底座 ＋ 20% 紀律機動衛星 vs 散戶重倉波段股拖累對照</p>
+            <p class="card-subtitle">拉動滑桿即時感受「6-2-2 紀律獲利王配置」與「重倉波段拖累組」五年財富開口差距</p>
           </div>
-          <span class="badge badge-brand">即時參數推演</span>
+          <span class="badge badge-brand">即時曲線推演</span>
         </div>
 
         <div class="grid-2">
@@ -252,7 +293,7 @@
     </section>
 
     <!-- ================================================================
-         分頁 3：邊際雷達（全市場邊際加速榜 ＋ 內部人申報＆設質防雷表）
+         分頁 3：邊際雷達（雙軌營收爆發橫條圖 ＋ 加速×營益率散佈圖 ＋ 防雷視覺表）
          ================================================================ -->
     <section class="tab-panel" id="panel-radar" role="tabpanel">
       <article class="card">
@@ -262,6 +303,12 @@
             <p class="card-subtitle" id="radarScanSubtitle">掃描上市櫃 1,900+ 檔月營收與 Q3 財報，自動排除建材營造與一次性交屋入帳假象</p>
           </div>
           <span class="badge badge-safe" id="radarQualifiedBadge">-- 檔精銳入選</span>
+        </div>
+
+        <!-- 新增：邊際加速雙軌對比長條圖 ＋ 加速斜率 × Q3 營益率 散佈氣泡圖 -->
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="chart-panel" id="marginalDualBarPanel"></div>
+          <div class="chart-panel" id="marginalScatterPanel"></div>
         </div>
 
         <div class="filter-bar">
@@ -294,65 +341,70 @@
         <article class="card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">💣 全市場董監高設質比例防雷榜 (t187ap11_L)</h2>
-              <p class="card-subtitle">大股東質押過高易於崩盤時引發斷頭連鎖賣壓，選股優先避開</p>
+              <h2 class="card-title">💣 全市場董監高設質比例防雷圖表 (t187ap11_L)</h2>
+              <p class="card-subtitle">紅條標示全體董監質押逼近 80%~95% 極端警戒區，崩盤時易引發斷頭賣壓</p>
             </div>
           </div>
+          <div id="highPledgeVisualBars" style="margin-bottom:12px;"></div>
           <div class="table-scroll" id="highPledgeTableWrap"></div>
         </article>
       </div>
     </section>
 
     <!-- ================================================================
-         分頁 4：穿透 X 光（ETF 拆解：表面帳單 vs 真實台積電/AI總曝險）
+         分頁 4：穿透 X 光（表面 vs 穿透並排雙甜甜圈圖 ＋ 四大 ETF 100% 堆疊結構圖）
          ================================================================ -->
     <section class="tab-panel" id="panel-xray" role="tabpanel">
       <article class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🔬 資產穿透 X 光：表面帳單占比 vs 穿透後真實曝險</h2>
-            <p class="card-subtitle">拆解 0050 / 0056 / 00919 / 00981A 底層持股，還原隱藏在 ETF 內的台積電與 AI 半導體真實權重</p>
+            <h2 class="card-title">🔬 資產穿透 X 光：表面帳單 vs 穿透後真實曝險雙環對決</h2>
+            <p class="card-subtitle">拆解 0050 / 0056 / 00919 / 00981A 底層持股，一眼看穿隱藏在 ETF 黑盒裡的台積電與 AI 半導體比重</p>
           </div>
           <div class="segmented-switch" role="group" aria-label="切換穿透視角">
             <button type="button" class="seg-btn" id="xraySurfaceBtn" data-mode="surface">表面帳單占比</button>
             <button type="button" class="seg-btn active" id="xrayPenetratedBtn" data-mode="penetrated">穿透後真實曝險</button>
           </div>
         </div>
+        <!-- 並排雙圓環甜甜圈圖 ＋ 長條明細 -->
+        <div id="xrayDualDonutContainer" style="margin-bottom:18px;"></div>
         <div id="xrayComparisonContainer"></div>
       </article>
 
       <article class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🧬 四大台股 ETF 成分股穿透結構拆解表</h2>
-            <p class="card-subtitle">檢視 0050、0056、00919、00981A 之台積電含金量、AI 電子比重與前八大核心成分股</p>
+            <h2 class="card-title">🧬 四大台股 ETF 底層含金量 100% 堆疊結構圖 ＆ 前八大成分股</h2>
+            <p class="card-subtitle">視覺化對比 0050、0056、00919、00981A 之「台積電」、「其他 AI 電子」、「金融」、「傳產航運」結構</p>
           </div>
         </div>
+        <div class="chart-panel" id="etfStackedChartPanel" style="margin-bottom:16px;"></div>
         <div class="grid-2" id="etfAnatomyGrid"></div>
       </article>
     </section>
 
     <!-- ================================================================
-         分頁 5：股息複利（1~12 月領息月曆 ＋ 股息領現 vs 回買 0050 十年試算）
+         分頁 5：股息複利（1~12 月領息柱狀圖＋月曆 ＋ 十年複利剪刀差面積圖）
          ================================================================ -->
     <section class="tab-panel" id="panel-dividend" role="tabpanel">
       <article class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🗓️ 全年 1～12 月預估領息現金流月曆</h2>
-            <p class="card-subtitle">盤點半年配、季配與年配息時程，打造月月有現金流回買核心資產的滾雪球節奏</p>
+            <h2 class="card-title">🗓️ 全年 1～12 月預估領息「月度現金流柱狀圖 ＆ 領息月曆」</h2>
+            <p class="card-subtitle">高低起伏柱狀圖直觀感受除權息旺季高峰與季配息填補效果，虛線標示月均被動收入基準</p>
           </div>
           <div id="dividendAnnualBadge"></div>
         </div>
         <div id="dividendSummaryRow" style="margin-bottom:16px;"></div>
+        <div class="chart-panel" id="dividendBarChartPanel" style="margin-bottom:16px;"></div>
         <div class="calendar-grid" id="dividendCalendarGrid"></div>
       </article>
 
       <article class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">❄️「股息領現花掉 vs 100% 自動回買 0050」10 年複利差距試算</h2>
-            <p class="card-subtitle">驗證現金股息再投入市值成長引擎（DRIP）在 10 年維度創造的指數級財富分水嶺</p>
+            <h2 class="card-title">❄️「股息領現花掉 vs 100% 自動回買 0050」10 年複利剪刀差試算圖</h2>
+            <p class="card-subtitle">拉動滑桿即時觀察陰影開口：感受現金股息再投入市值成長引擎在 10 年維度拉開的財富分水嶺</p>
           </div>
         </div>
 
@@ -399,6 +451,9 @@
       </article>
     </section>
   </main>
+
+  <!-- 全域圖表懸浮提示框 -->
+  <div class="chart-floating-tip" id="chartFloatingTip" role="tooltip"></div>
 
   <!-- 手機版底部 5 分頁單手拇指導覽列 -->
   <nav class="mobile-bottom-nav" id="mobileNav" aria-label="手機底部導覽">

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   台股獲利王 v3.0 — 前端互動核心邏輯 (Vanilla JS)
+   台股獲利王 v3.1 — 視覺化互動圖表與本機隱私決策引擎 (Vanilla JS + SVG)
    嚴格隱私分離規範：公開程式碼零個資，個人帳務僅讀寫瀏覽器本機 localStorage
    ========================================================================== */
 
@@ -14,16 +14,15 @@
 
   const state = {
     market: null,
-    profile: null, // { cash, holdings: [...], actionPlan: [...] }
+    profile: null,
     checkedMap: {},
     activeTab: 'morning',
-    xrayMode: 'penetrated', // 'surface' | 'penetrated'
+    xrayMode: 'penetrated',
     simSyncedWithProfile: false,
     dripSyncedWithProfile: false,
     deferredPwaPrompt: null,
   };
 
-  /* -------------------- 工具函式 -------------------- */
   const $ = (id) => document.getElementById(id);
 
   function fmtNum(n, digits = 0) {
@@ -77,7 +76,6 @@
     if (trimmed.startsWith('{')) {
       parsed = JSON.parse(trimmed);
     } else {
-      // 移除可能因複製產生的換行、空白或 URL-safe 字元差異
       const cleanB64 = trimmed.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
       const bin = atob(cleanB64);
       const bytes = new Uint8Array(bin.length);
@@ -135,7 +133,6 @@
   }
 
   function buildAutoActionPlan(holdings) {
-    // 若使用者僅匯入純持股清單而未附帶自訂掛單，依紀律規則動態產生預設檢視清單
     const plan = [];
     holdings.forEach((h) => {
       if (h.bucket === 'swing_trade') {
@@ -150,6 +147,87 @@
       }
     });
     return plan;
+  }
+
+  /* -------------------- 通用 SVG 甜甜圈繪製器 -------------------- */
+  function buildDonutSvg(segments, centerTop, centerBottom, size = 196) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = size * 0.36;
+    const strokeW = size * 0.145;
+    const circum = 2 * Math.PI * r;
+    const total = segments.reduce((s, x) => s + Math.max(0, x.value), 0) || 1;
+
+    let offsetAcc = 0;
+    const arcs = segments.map((seg) => {
+      const pct = Math.max(0, seg.value) / total;
+      const len = pct * circum;
+      const dashArray = `${Math.max(0, len - 1.5).toFixed(2)} ${circum.toFixed(2)}`;
+      const dashOffset = (-offsetAcc).toFixed(2);
+      offsetAcc += len;
+      const tip = `${seg.label}：${(pct * 100).toFixed(1)}%${seg.sub ? ` (${seg.sub})` : ''}`;
+      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${seg.color}" stroke-width="${strokeW}"
+        stroke-dasharray="${dashArray}" stroke-dashoffset="${dashOffset}"
+        transform="rotate(-90 ${cx} ${cy})" data-tip="${escapeHtml(tip)}" style="cursor:pointer; transition:stroke-dasharray 0.35s ease;" />`;
+    }).join('');
+
+    return `
+      <svg viewBox="0 0 ${size} ${size}" style="width:${size}px; max-width:100%; height:auto;">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-surface-muted)" stroke-width="${strokeW}" />
+        ${arcs}
+        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600">${escapeHtml(centerTop)}</text>
+        <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="var(--text-primary)" font-size="15.5" font-weight="800" font-family="var(--font-mono)">${escapeHtml(centerBottom)}</text>
+      </svg>
+    `;
+  }
+
+  /* -------------------- 通用半圓儀表板繪製器 -------------------- */
+  function buildGaugeSvg(pctValue, targetPct, labelText) {
+    const w = 230;
+    const h = 132;
+    const cx = 115;
+    const cy = 108;
+    const r = 78;
+    const clamp = Math.max(0, Math.min(100, Number(pctValue) || 0));
+    const tClamp = Math.max(0, Math.min(100, Number(targetPct) || 65));
+
+    const polar = (deg, rad = r) => {
+      const a = (deg * Math.PI) / 180;
+      return [cx + rad * Math.cos(a), cy + rad * Math.sin(a)];
+    };
+
+    const arcPath = (startPct, endPct) => {
+      const d1 = 180 + (startPct / 100) * 180;
+      const d2 = 180 + (endPct / 100) * 180;
+      const [x1, y1] = polar(d1);
+      const [x2, y2] = polar(d2);
+      return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    };
+
+    // 指針角度 (180度 ~ 360度)
+    const needleDeg = 180 + (clamp / 100) * 180;
+    const [nx, ny] = polar(needleDeg, r - 12);
+
+    // 建議上限刻度線
+    const tDeg = 180 + (tClamp / 100) * 180;
+    const [tx1, ty1] = polar(tDeg, r - 11);
+    const [tx2, ty2] = polar(tDeg, r + 11);
+
+    return `
+      <svg viewBox="0 0 ${w} ${h}" style="max-width:240px; width:100%; height:auto;">
+        <!-- 三段色帶：低接綠(0~55) / 適中藍(55~75) / 警戒紅(75~100) -->
+        <path d="${arcPath(0, 55)}" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round" opacity="0.82" />
+        <path d="${arcPath(56, 75)}" fill="none" stroke="#0ea5e9" stroke-width="14" opacity="0.85" />
+        <path d="${arcPath(76, 100)}" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round" opacity="0.85" />
+        <!-- 建議上限標記線 -->
+        <line x1="${tx1.toFixed(1)}" y1="${ty1.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}" stroke="#fbbf24" stroke-width="3" />
+        <!-- 指針 -->
+        <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--text-primary)" stroke-width="3.2" stroke-linecap="round" />
+        <circle cx="${cx}" cy="${cy}" r="5.5" fill="var(--brand-primary)" />
+        <text x="${cx}" y="${cy - 18}" text-anchor="middle" fill="var(--text-primary)" font-size="18" font-weight="800" font-family="var(--font-mono)">${clamp.toFixed(1)}%</text>
+        <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">${escapeHtml(labelText)} (黃線上限 ${tClamp}%)</text>
+      </svg>
+    `;
   }
 
   /* -------------------- 報價與投資組合即時運算 -------------------- */
@@ -174,7 +252,6 @@
     if (!state.profile) return null;
     const { cash, holdings, actionPlan } = state.profile;
 
-    // 統計已打勾減碼股數與回收資金
     const soldSharesByCode = {};
     let checkedProceeds = 0;
     const enrichedPlan = (actionPlan || []).map((item) => {
@@ -239,6 +316,8 @@
       };
     });
 
+    const rawBondVal = enrichedHoldings.filter((x) => x.isBond).reduce((s, x) => s + x.mktVal, 0);
+    const rawEquityVal = rawMarketVal - rawBondVal;
     const totalAssetsRaw = rawMarketVal + cash;
     const postActionCash = cash + checkedProceeds;
     const totalAssetsPost = postActionEquityVal + postActionBondVal + postActionCash;
@@ -248,6 +327,8 @@
       checkedProceeds,
       postActionCash,
       rawMarketVal,
+      rawEquityVal,
+      rawBondVal,
       rawTotalCost,
       rawTotalPnl: rawMarketVal - rawTotalCost,
       rawTotalRetPct: rawTotalCost > 0 ? ((rawMarketVal - rawTotalCost) / rawTotalCost) * 100 : 0,
@@ -255,7 +336,7 @@
       totalAssetsPost,
       postActionEquityVal,
       postActionBondVal,
-      equityRatioRaw: totalAssetsRaw > 0 ? ((rawMarketVal - enrichedHoldings.filter(x => x.isBond).reduce((s, x) => s + x.mktVal, 0)) / totalAssetsRaw) * 100 : 0,
+      equityRatioRaw: totalAssetsRaw > 0 ? (rawEquityVal / totalAssetsRaw) * 100 : 0,
       equityRatioPost: totalAssetsPost > 0 ? (postActionEquityVal / totalAssetsPost) * 100 : 0,
       bondRatioPost: totalAssetsPost > 0 ? (postActionBondVal / totalAssetsPost) * 100 : 0,
       cashRatioPost: totalAssetsPost > 0 ? (postActionCash / totalAssetsPost) * 100 : 0,
@@ -264,7 +345,152 @@
     };
   }
 
-  /* -------------------- 分頁 1：晨報 ＆ 行動 -------------------- */
+  /* -------------------- 分頁 1：晨報 ＆ 行動（含 120 日走勢量能互動圖＋水位儀表圖） -------------------- */
+  function renderTaiexHistoryChart(tr) {
+    const svgWrap = $('taiexHistorySvgWrap');
+    const readout = $('taiexHoverReadout');
+    const hist = tr?.history_120d || [];
+    if (!hist.length) {
+      svgWrap.innerHTML = `<div class="muted" style="padding:18px; text-align:center;">暫無歷史序列資料</div>`;
+      return;
+    }
+
+    const w = 780;
+    const h = 250;
+    const padL = 54;
+    const padR = 16;
+    const padT = 14;
+    const priceH = 152;
+    const volTop = 180;
+    const volH = 44;
+
+    const allPrices = [];
+    let maxVol = 1;
+    hist.forEach((d) => {
+      if (d[1]) allPrices.push(d[1]);
+      if (d[3]) allPrices.push(d[3]);
+      if (d[4]) allPrices.push(d[4]);
+      if (d[5] > maxVol) maxVol = d[5];
+    });
+    const minP = Math.min(...allPrices) * 0.985;
+    const maxP = Math.max(...allPrices) * 1.015;
+    const spanP = Math.max(1, maxP - minP);
+
+    const xOf = (i) => padL + (i / Math.max(1, hist.length - 1)) * (w - padL - padR);
+    const yOfP = (p) => padT + (1 - (p - minP) / spanP) * priceH;
+    const barW = Math.max(2, ((w - padL - padR) / hist.length) * 0.68);
+
+    const makeLine = (colIdx) => {
+      let dStr = '';
+      hist.forEach((row, i) => {
+        const val = row[colIdx];
+        if (!val) return;
+        dStr += `${dStr ? ' L' : 'M'}${xOf(i).toFixed(1)},${yOfP(val).toFixed(1)}`;
+      });
+      return dStr;
+    };
+
+    const closePath = makeLine(1);
+    const ma60Path = makeLine(3);
+    const ma240Path = makeLine(4);
+    const areaPath = `${closePath} L${xOf(hist.length - 1).toFixed(1)},${(padT + priceH).toFixed(1)} L${xOf(0).toFixed(1)},${(padT + priceH).toFixed(1)} Z`;
+
+    const yGrid = [0, 0.5, 1].map((t) => {
+      const pVal = minP + spanP * t;
+      const y = yOfP(pVal).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border-subtle)" stroke-dasharray="3 3" />
+        <text x="${padL - 6}" y="${Number(y) + 4}" text-anchor="end" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">${fmtNum(pVal, 0)}</text>
+      `;
+    }).join('');
+
+    const volBars = hist.map((row, i) => {
+      const v = row[5] || 0;
+      const bh = (v / maxVol) * volH;
+      const x = xOf(i) - barW / 2;
+      const y = volTop + volH - bh;
+      const prevC = i > 0 ? hist[i - 1][1] : row[1];
+      const isUp = row[1] >= prevC;
+      const fill = v > (tr.ma20_turnover_yi || 6000) * 1.35
+        ? '#f59e0b'
+        : isUp
+          ? 'rgba(248, 113, 113, 0.62)'
+          : 'rgba(52, 211, 153, 0.58)';
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, bh).toFixed(1)}" fill="${fill}" rx="1" />`;
+    }).join('');
+
+    const xTicks = [0, Math.floor(hist.length * 0.25), Math.floor(hist.length * 0.5), Math.floor(hist.length * 0.75), hist.length - 1]
+      .map((idx) => `<text x="${xOf(idx).toFixed(1)}" y="${h - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">${escapeHtml(hist[idx][0])}</text>`)
+      .join('');
+
+    svgWrap.innerHTML = `
+      <svg id="taiexInteractiveSvg" viewBox="0 0 ${w} ${h}" role="img" aria-label="TAIEX 近120日收盤、季線、年線與成交量互動走勢圖">
+        <defs>
+          <linearGradient id="taiexAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--brand-primary)" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="var(--brand-primary)" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${yGrid}
+        <path d="${areaPath}" fill="url(#taiexAreaGrad)" />
+        <path d="${ma240Path}" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="5 3" />
+        <path d="${ma60Path}" fill="none" stroke="#f59e0b" stroke-width="2" />
+        <path d="${closePath}" fill="none" stroke="var(--brand-primary)" stroke-width="2.6" />
+        <line x1="${padL}" y1="${volTop}" x2="${w - padR}" y2="${volTop}" stroke="var(--border-subtle)" />
+        <text x="${padL - 6}" y="${volTop + 12}" text-anchor="end" fill="var(--text-muted)" font-size="9.5">量(億)</text>
+        ${volBars}
+        ${xTicks}
+        <line id="taiexCrossLine" x1="0" y1="${padT}" x2="0" y2="${volTop + volH}" stroke="var(--text-primary)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden" />
+        <circle id="taiexCrossDot" cx="0" cy="0" r="4.5" fill="var(--brand-primary)" stroke="var(--bg-surface)" stroke-width="2" visibility="hidden" />
+      </svg>
+    `;
+
+    const formatRowReadout = (row) => {
+      const b60 = row[3] ? (((row[1] / row[3]) - 1) * 100).toFixed(1) : '--';
+      const b240 = row[4] ? (((row[1] / row[4]) - 1) * 100).toFixed(1) : '--';
+      readout.innerHTML = `
+        <span>📅 <strong>${escapeHtml(row[0])}</strong></span>
+        <span>收盤 <strong style="color:var(--brand-primary);">${fmtNum(row[1], 0)}</strong></span>
+        <span>季線 <strong style="color:#f59e0b;">${fmtNum(row[3], 0)}</strong> (${b60 > 0 ? '+' : ''}${b60}%)</span>
+        <span>年線 <strong style="color:#10b981;">${fmtNum(row[4], 0)}</strong> (${b240 > 0 ? '+' : ''}${b240}%)</span>
+        <span>量能 <strong>${fmtNum(row[5], 0)} 億</strong></span>
+      `;
+    };
+    formatRowReadout(hist[hist.length - 1]);
+
+    const svgEl = $('taiexInteractiveSvg');
+    const crossLine = $('taiexCrossLine');
+    const crossDot = $('taiexCrossDot');
+
+    const onMove = (clientX) => {
+      const rect = svgEl.getBoundingClientRect();
+      const relX = ((clientX - rect.left) / rect.width) * w;
+      const ratio = Math.max(0, Math.min(1, (relX - padL) / (w - padL - padR)));
+      const idx = Math.round(ratio * (hist.length - 1));
+      const row = hist[idx];
+      if (!row) return;
+      const cx = xOf(idx).toFixed(1);
+      const cy = yOfP(row[1]).toFixed(1);
+      crossLine.setAttribute('x1', cx);
+      crossLine.setAttribute('x2', cx);
+      crossLine.setAttribute('visibility', 'visible');
+      crossDot.setAttribute('cx', cx);
+      crossDot.setAttribute('cy', cy);
+      crossDot.setAttribute('visibility', 'visible');
+      formatRowReadout(row);
+    };
+
+    svgEl.addEventListener('mousemove', (e) => onMove(e.clientX));
+    svgEl.addEventListener('touchmove', (e) => {
+      if (e.touches?.[0]) onMove(e.touches[0].clientX);
+    }, { passive: true });
+    svgEl.addEventListener('mouseleave', () => {
+      crossLine.setAttribute('visibility', 'hidden');
+      crossDot.setAttribute('visibility', 'hidden');
+      formatRowReadout(hist[hist.length - 1]);
+    });
+  }
+
   function renderMorningTab(snap) {
     const tr = state.market?.taiex_radar;
     if (tr) {
@@ -294,29 +520,31 @@
 
       $('tileMargin').textContent = `${fmtNum(tr.margin_yi, 0)} 億`;
       $('tileMarginNote').textContent = `5日 ${fmtSigned(tr.margin_5d_diff_yi, 1)} 億｜20日 ${fmtSigned(tr.margin_20d_diff_yi, 1)} 億`;
+
+      renderTaiexHistoryChart(tr);
     }
 
-    // 1B. 真實資金水位條 ＆ 可打勾分批減碼掛單表
+    const gaugeWrap = $('waterVisualGaugeWrap');
     const wrap = $('waterAndChecklistContainer');
     const resetBtn = $('resetChecklistBtn');
     const suggestedPct = tr?.suggested_equity_pct ?? 65;
 
     if (!snap) {
       resetBtn.hidden = true;
-      wrap.innerHTML = `
-        <div class="water-gauge-wrap">
-          <div class="water-gauge-labels">
-            <span>公開大盤建議股票水位上限：<strong>${suggestedPct}%</strong></span>
-            <span class="muted">建議保留現金＆美債緩衝：${100 - suggestedPct}%</span>
-          </div>
-          <div class="water-track">
-            <div class="water-fill-equity" style="width:${suggestedPct}%"></div>
+      gaugeWrap.innerHTML = `
+        <div class="chart-panel" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-around; gap:14px;">
+          ${buildGaugeSvg(suggestedPct, suggestedPct, '大盤建議持股成數')}
+          <div style="max-width:260px; font-size:0.82rem; color:var(--text-secondary);">
+            <div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">🧭 大盤多空水位溫度計</div>
+            綠區 (0~55%) 為恐慌低接區；藍區 (55~75%) 為穩健紀律區；紅區 (>75%) 為過熱警戒區。匯入本機部位後將即時疊加您的真實持股指針與圓環圖！
           </div>
         </div>
+      `;
+      wrap.innerHTML = `
         <div class="locked-placeholder">
-          <div style="font-size:1.6rem;">🔒</div>
+          <div style="font-size:1.5rem;">🔒</div>
           <h3>尚未匯入本機部位資料</h3>
-          <p>本公開網頁遵循雲端零個資原則。點擊下方按鈕貼上您的專屬 Base64/JSON 匯入碼，即可在瀏覽器本機解鎖「真實資金水位條」與「分批減碼掛單即時連動表」。</p>
+          <p>點擊下方貼上專屬 Base64/JSON 匯入碼，即可在瀏覽器本機解鎖「真實資金甜甜圈圖」、「減碼前後水位視覺柱」與「可打勾掛單連動表」。</p>
           <button type="button" class="btn btn-primary" data-open-vault="1">立即貼上本機匯入碼解鎖</button>
         </div>
       `;
@@ -325,12 +553,54 @@
       const eqPct = snap.equityRatioPost;
       const bondPct = snap.bondRatioPost;
       const cashPct = snap.cashRatioPost;
-      const overUnder = eqPct - suggestedPct;
-      const statusHtml = overUnder > 5
-        ? `<span class="badge badge-danger">股票水位高於大盤建議 +${fmtNum(overUnder, 1)}%・宜按表逢彈減碼</span>`
-        : overUnder < -5
-          ? `<span class="badge badge-safe">水位低於上限 ${fmtNum(Math.abs(overUnder), 1)}%・具備低接加碼彈性</span>`
-          : `<span class="badge badge-brand">水位符合大盤紀律區間（誤差 ±5% 內）</span>`;
+      const rawEqPct = snap.equityRatioRaw;
+
+      const donutSvg = buildDonutSvg(
+        [
+          { label: '台股現股曝險', value: snap.postActionEquityVal, color: '#0ea5e9', sub: `${fmtNum(Math.round(snap.postActionEquityVal / 10000))}萬` },
+          { label: '美債防禦底座', value: snap.postActionBondVal, color: '#f59e0b', sub: `${fmtNum(Math.round(snap.postActionBondVal / 10000))}萬` },
+          { label: '機動現金部位', value: snap.postActionCash, color: '#10b981', sub: `${fmtNum(Math.round(snap.postActionCash / 10000))}萬` },
+        ],
+        '總資產規模',
+        `${fmtNum(Math.round(snap.totalAssetsPost / 10000))}萬`,
+        166
+      );
+
+      gaugeWrap.innerHTML = `
+        <div class="chart-panel">
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items:center; gap:12px;">
+            <div style="display:flex; flex-direction:column; align-items:center;">
+              ${buildGaugeSvg(eqPct, suggestedPct, '打勾後真實股票水位')}
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:center;">
+              ${donutSvg}
+              <div class="chart-legend" style="margin-top:6px; margin-bottom:0; justify-content:center;">
+                <span class="legend-item"><span class="legend-dot" style="background:#0ea5e9;"></span>股票 ${fmtNum(eqPct, 1)}%</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>美債 ${fmtNum(bondPct, 1)}%</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span>現金 ${fmtNum(cashPct, 1)}%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 減碼前 vs 減碼後 vs 大盤建議安全線 視覺橫條對照 -->
+          <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle); font-size:0.78rem;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
+              <span class="muted">減碼前原始股票水位</span><strong class="num">${fmtNum(rawEqPct, 1)}%</strong>
+            </div>
+            <div class="xray-bar-bg" style="height:9px; margin-bottom:8px;">
+              <div class="xray-bar-fill" style="width:${Math.min(100, rawEqPct).toFixed(1)}%; background:#64748b;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
+              <span><strong>打勾執行後股票水位</strong>（對照大盤建議上限 ${suggestedPct}%）</span>
+              <strong class="num" style="color:var(--brand-primary);">${fmtNum(eqPct, 1)}% (回收 +${fmtNum(Math.round(snap.checkedProceeds / 10000), 1)} 萬現金)</strong>
+            </div>
+            <div class="xray-bar-bg" style="height:11px; position:relative;">
+              <div class="xray-bar-fill" style="width:${Math.min(100, eqPct).toFixed(1)}%; background:${eqPct > suggestedPct + 5 ? 'var(--tw-up)' : '#10b981'};"></div>
+              <div style="position:absolute; top:0; bottom:0; left:${suggestedPct}%; width:2.5px; background:#fbbf24;" title="大盤建議上限 ${suggestedPct}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
 
       const checklistHtml = snap.actionPlan.map((item) => `
         <label class="check-item ${item.isChecked ? 'checked' : ''}" for="chk-${escapeHtml(item.id)}">
@@ -349,36 +619,10 @@
         </label>
       `).join('');
 
-      wrap.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-          <div style="font-size:0.86rem;">總資產規模：<strong class="num">${fmtNum(snap.totalAssetsPost)} 元</strong></div>
-          ${statusHtml}
-        </div>
-        <div class="water-gauge-wrap">
-          <div class="water-gauge-labels">
-            <span>🔵 股票曝險 <strong class="num">${fmtNum(eqPct, 1)}%</strong> (${fmtNum(Math.round(snap.postActionEquityVal / 10000))}萬)</span>
-            <span>🟡 美債底座 <strong class="num">${fmtNum(bondPct, 1)}%</strong> (${fmtNum(Math.round(snap.postActionBondVal / 10000))}萬)</span>
-            <span>🟢 機動現金 <strong class="num">${fmtNum(cashPct, 1)}%</strong> (${fmtNum(Math.round(snap.postActionCash / 10000))}萬)</span>
-          </div>
-          <div class="water-track" title="藍：股票部位 / 黃：美債ETF / 灰底剩餘：機動現金">
-            <div class="water-fill-equity" style="width:${Math.min(100, eqPct).toFixed(1)}%"></div>
-            <div class="water-fill-bond" style="width:${Math.min(100 - eqPct, bondPct).toFixed(1)}%"></div>
-          </div>
-          <div class="water-target-marker">
-            <span>原始股票水位：<strong class="num">${fmtNum(snap.equityRatioRaw, 1)}%</strong> ➔ 勾選執行後：<strong class="num">${fmtNum(eqPct, 1)}%</strong>（大盤建議上限 ${suggestedPct}%）</span>
-            <span>已勾選回收現金：<strong class="num">+${fmtNum(snap.checkedProceeds)} 元</strong></span>
-          </div>
-        </div>
-        <div class="checklist-list" style="margin-top:14px;">
-          ${checklistHtml}
-        </div>
-      `;
+      wrap.innerHTML = `<div class="checklist-list">${checklistHtml}</div>`;
     }
 
-    // 1C. 證交所最新內部人賣股警報 ＋ 本機持股交叉比對
     renderMorningInsider(snap);
-
-    // 1D. 關鍵事件倒數
     renderCountdowns();
   }
 
@@ -417,30 +661,40 @@
       }
     }
 
+    // 視覺化：申報轉讓預估賣壓橫條對比
     const topItems = transfers.slice(0, 5);
+    const maxWan = Math.max(1, ...topItems.map((x) => x.est_value_wan || 100));
     const listHtml = topItems.length
-      ? topItems.map((t) => `
-          <div style="padding:10px 12px; border-radius:10px; background:var(--bg-surface-elevated); border:1px solid var(--border-subtle); margin-bottom:8px; display:flex; justify-content:space-between; gap:10px; align-items:center;">
-            <div>
-              <div style="font-weight:700; font-size:0.89rem;">
-                <span class="badge ${t.risk_level === 'high' ? 'badge-danger' : 'badge-warn'}">${escapeHtml(t.risk_tag)}</span>
-                ${escapeHtml(t.code)} ${escapeHtml(t.name)} — ${escapeHtml(t.role)} (${escapeHtml(t.declarant)})
+      ? topItems.map((t) => {
+          const pctW = Math.min(100, ((t.est_value_wan || 50) / maxWan) * 100);
+          return `
+            <div style="padding:10px 12px; border-radius:10px; background:var(--bg-surface-elevated); border:1px solid var(--border-subtle); margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; gap:10px; align-items:center;">
+                <div>
+                  <div style="font-weight:700; font-size:0.88rem;">
+                    <span class="badge ${t.risk_level === 'high' ? 'badge-danger' : 'badge-warn'}">${escapeHtml(t.risk_tag)}</span>
+                    ${escapeHtml(t.code)} ${escapeHtml(t.name)} — ${escapeHtml(t.declarant)}
+                  </div>
+                  <div class="muted" style="font-size:0.76rem; margin-top:2px;">
+                    ${escapeHtml(t.role)}｜${escapeHtml(t.method)}｜占其持股 ${t.transfer_pct_of_holding ?? '--'}%
+                  </div>
+                </div>
+                <div style="text-align:right; white-space:nowrap;">
+                  <div class="num up" style="font-weight:700; font-size:0.9rem;">${fmtNum(t.lots, 0)} 張</div>
+                  <div class="muted num" style="font-size:0.74rem;">約 ${t.est_value_wan ? fmtNum(t.est_value_wan, 0) + ' 萬' : '--'}</div>
+                </div>
               </div>
-              <div class="muted" style="font-size:0.78rem; margin-top:3px;">
-                方式：${escapeHtml(t.method)}｜期間：${escapeHtml(t.period)}｜占其持股 ${t.transfer_pct_of_holding ?? '--'}%
+              <div class="xray-bar-bg" style="height:6px; margin-top:7px;">
+                <div class="xray-bar-fill" style="width:${pctW.toFixed(1)}%; background:var(--tw-up);"></div>
               </div>
             </div>
-            <div style="text-align:right; white-space:nowrap;">
-              <div class="num up" style="font-weight:700; font-size:0.9rem;">${fmtNum(t.lots, 0)} 張</div>
-              <div class="muted num" style="font-size:0.75rem;">約 ${t.est_value_wan ? fmtNum(t.est_value_wan, 0) + ' 萬' : '--'}</div>
-            </div>
-          </div>
-        `).join('')
+          `;
+        }).join('')
       : `<div class="muted" style="padding:16px 0;">今日暫無最新大股東申報轉讓紀錄。</div>`;
 
     container.innerHTML = personalBanner + listHtml + `
       <div style="text-align:right; margin-top:6px;">
-        <button type="button" class="btn" data-jump-tab="radar" style="font-size:0.78rem;">查看完整申報轉讓＆高設質防雷榜 ➔</button>
+        <button type="button" class="btn" data-jump-tab="radar" style="font-size:0.78rem;">查看完整申報轉讓＆高設質防雷圖表 ➔</button>
       </div>
     `;
   }
@@ -450,14 +704,13 @@
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const msPerDay = 86400000;
 
-    // 1. 每月 10 號月營收截止日
     let revTarget = new Date(now.getFullYear(), now.getMonth(), 10);
     if (todayStart > revTarget) {
       revTarget = new Date(now.getFullYear(), now.getMonth() + 1, 10);
     }
     const revDays = Math.round((revTarget - todayStart) / msPerDay);
+    const revPct = Math.max(5, Math.min(100, ((30 - revDays) / 30) * 100));
 
-    // 2. 近期核心 ETF / 台積電除息觀察日（季配/半年配固定月份中旬約 16~18 號）
     const exSchedule = [
       { m: 1, d: 17, label: '0050 半年配 ＆ 0056 季配除息窗' },
       { m: 2, d: 18, label: '00679B 美債 ＆ 00878 季配除息窗' },
@@ -485,11 +738,12 @@
         }
       }
     }
+    const exPct = Math.max(8, Math.min(100, ((31 - (nextEx?.days ?? 15)) / 31) * 100));
 
-    // 3. 2027/05 台股景氣循環「第 55 個月」觀察窗（自 2022/10 低點 12,629 起算第 55 個月）
-    const cycleTarget = new Date(2027, 4, 1); // 2027-05-01
+    const cycleTarget = new Date(2027, 4, 1);
     const cycleDays = Math.round((cycleTarget - todayStart) / msPerDay);
-    const monthsElapsed = (now.getFullYear() - 2022) * 12 + (now.getMonth() + 1 - 10);
+    const monthsElapsed = Math.max(1, (now.getFullYear() - 2022) * 12 + (now.getMonth() + 1 - 10));
+    const cyclePct = Math.min(100, (monthsElapsed / 55) * 100);
 
     $('countdownContainer').innerHTML = `
       <div class="countdown-card">
@@ -497,9 +751,12 @@
           <span class="badge badge-brand">每月基本面檢核</span>
           <h3 style="margin:8px 0 2px; font-size:0.96rem;">每月 10 號月營收全數揭露日</h3>
           <div class="countdown-days">${revDays === 0 ? '今日截止！' : `倒數 ${revDays} 天`}</div>
+          <div class="xray-bar-bg" style="height:7px; margin:6px 0 8px;">
+            <div class="xray-bar-fill" style="width:${revPct.toFixed(0)}%;"></div>
+          </div>
         </div>
         <p class="muted" style="margin:0; font-size:0.79rem;">
-          目標日：${revTarget.getFullYear()}/${String(revTarget.getMonth() + 1).padStart(2, '0')}/10｜檢視持股單月 YoY 是否超越累計 YoY，淘汰營收失速股。
+          目標日：${revTarget.getFullYear()}/${String(revTarget.getMonth() + 1).padStart(2, '0')}/10｜檢視持股單月 YoY 是否超越累計 YoY。
         </p>
       </div>
 
@@ -508,45 +765,282 @@
           <span class="badge badge-safe">現金流再投入節點</span>
           <h3 style="margin:8px 0 2px; font-size:0.96rem;">${escapeHtml(nextEx?.label || '近期核心除息窗')}</h3>
           <div class="countdown-days">${nextEx?.days === 0 ? '今日除息！' : `倒數 ${nextEx?.days ?? '--'} 天`}</div>
+          <div class="xray-bar-bg" style="height:7px; margin:6px 0 8px;">
+            <div class="xray-bar-fill" style="width:${exPct.toFixed(0)}%; background:#10b981;"></div>
+          </div>
         </div>
         <p class="muted" style="margin:0; font-size:0.79rem;">
-          預估基準：${nextEx ? `${nextEx.dt.getFullYear()}/${String(nextEx.dt.getMonth() + 1).padStart(2, '0')}/${String(nextEx.dt.getDate()).padStart(2, '0')}` : '--'}｜領息入帳後紀律回買 0050 啟動複利滾雪球。
+          預估基準：${nextEx ? `${nextEx.dt.getFullYear()}/${String(nextEx.dt.getMonth() + 1).padStart(2, '0')}/${String(nextEx.dt.getDate()).padStart(2, '0')}` : '--'}｜領息後紀律回買 0050 滾雪球。
         </p>
       </div>
 
       <div class="countdown-card">
         <div>
-          <span class="badge badge-gold">長波段費波那契轉折窗</span>
+          <span class="badge badge-gold">長波段費波那契進度 (${monthsElapsed}/55 個月)</span>
           <h3 style="margin:8px 0 2px; font-size:0.96rem;">2027/05 第 55 個月景氣觀察窗</h3>
           <div class="countdown-days">${cycleDays > 0 ? `倒數 ${cycleDays} 天` : '已進入觀察窗'}</div>
+          <div class="xray-bar-bg" style="height:7px; margin:6px 0 8px;">
+            <div class="xray-bar-fill gold" style="width:${cyclePct.toFixed(1)}%;"></div>
+          </div>
         </div>
         <p class="muted" style="margin:0; font-size:0.79rem;">
-          自 2022/10 底部起算目前已走 <strong>第 ${Math.max(1, monthsElapsed)} 個月</strong>｜接近第 53～55 個月宜逐步調降總持股成數、鎖定長波段戰果。
+          自 2022/10 低點起算已走 <strong>${cyclePct.toFixed(0)}% 週期（第 ${monthsElapsed} 個月）</strong>｜接近第 53～55 個月宜逐步鎖利降水位。
         </p>
       </div>
     `;
   }
 
-  /* -------------------- 分頁 2：獲利王（真實帳單照妖鏡 ＋ 6-2-2 模擬器） -------------------- */
+  /* -------------------- 分頁 2：獲利王（盈虧雙向瀑布圖 ＋ 三大部位柱圖 ＋ 估值四象限氣泡圖） -------------------- */
+  function renderBucketGroupedSvg(buckets, isDemo) {
+    const w = 440;
+    const h = 215;
+    const padL = 48;
+    const padR = 16;
+    const padT = 28;
+    const padB = 42;
+    const maxV = Math.max(10, ...buckets.flatMap((b) => [b.costWan, b.valWan])) * 1.15;
+
+    const groupW = (w - padL - padR) / buckets.length;
+    const barW = Math.min(34, groupW * 0.28);
+
+    const yOf = (v) => padT + (1 - v / maxV) * (h - padT - padB);
+    const baseLine = h - padB;
+
+    const barsSvg = buckets.map((b, i) => {
+      const cx = padL + groupW * (i + 0.5);
+      const yCost = yOf(b.costWan);
+      const yVal = yOf(b.valWan);
+      const hCost = Math.max(2, baseLine - yCost);
+      const hVal = Math.max(2, baseLine - yVal);
+      const isGain = b.valWan >= b.costWan;
+      const valColor = isGain ? 'var(--tw-up)' : 'var(--tw-down)';
+      const diffSign = b.valWan - b.costWan >= 0 ? '+' : '';
+
+      return `
+        <g data-tip="${escapeHtml(`${b.label}｜成本 ${fmtNum(b.costWan, 1)} 萬 ➔ 市值 ${fmtNum(b.valWan, 1)} 萬 (${diffSign}${fmtNum(b.valWan - b.costWan, 1)} 萬)`)}">
+          <rect x="${(cx - barW - 3).toFixed(1)}" y="${yCost.toFixed(1)}" width="${barW}" height="${hCost.toFixed(1)}" fill="#64748b" opacity="0.72" rx="4" />
+          <rect x="${(cx + 3).toFixed(1)}" y="${yVal.toFixed(1)}" width="${barW}" height="${hVal.toFixed(1)}" fill="${valColor}" rx="4" />
+          <text x="${(cx + 3 + barW / 2).toFixed(1)}" y="${(yVal - 6).toFixed(1)}" text-anchor="middle" fill="${valColor}" font-size="10.5" font-weight="700" font-family="var(--font-mono)">${diffSign}${fmtNum(b.valWan - b.costWan, 0)}萬</text>
+          <text x="${cx.toFixed(1)}" y="${h - 16}" text-anchor="middle" fill="var(--text-primary)" font-size="11.5" font-weight="600">${escapeHtml(b.shortLabel)}</text>
+        </g>
+      `;
+    }).join('');
+
+    const yTicks = [0, 0.5, 1].map((t) => {
+      const v = maxV * t;
+      const y = yOf(v).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border-subtle)" stroke-dasharray="3 3" />
+        <text x="${padL - 6}" y="${Number(y) + 4}" text-anchor="end" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">${fmtNum(v, 0)}萬</text>
+      `;
+    }).join('');
+
+    return `
+      <div class="chart-panel-title">
+        <span>📊 三大部位「投入成本 vs 目前市值」對比圖</span>
+        ${isDemo ? '<span class="badge badge-gold">公開示意範本</span>' : '<span class="badge badge-brand">本機真實部位</span>'}
+      </div>
+      <div class="chart-legend">
+        <span class="legend-item"><span class="legend-dot" style="background:#64748b;"></span>投入總成本</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--tw-up);"></span>獲利增值市值</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--tw-down);"></span>縮水虧損市值</span>
+      </div>
+      <div class="interactive-svg-wrap">
+        <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="三大部位投入成本與目前市值分組柱狀對比圖">
+          ${yTicks}
+          ${barsSvg}
+        </svg>
+      </div>
+    `;
+  }
+
+  function renderDivergingPnlPanel(items, isDemo) {
+    const sorted = [...items].sort((a, b) => b.pnlWan - a.pnlWan);
+    const maxAbs = Math.max(1, ...sorted.map((x) => Math.abs(x.pnlWan)));
+
+    const rowsHtml = sorted.map((it) => {
+      const ratio = (Math.abs(it.pnlWan) / maxAbs) * 48; // 左右各最多 48%
+      const isPos = it.pnlWan >= 0;
+      const barHtml = isPos
+        ? `<div class="diverging-bar-pos" style="left:50%; width:${ratio.toFixed(1)}%;"></div>`
+        : `<div class="diverging-bar-neg" style="right:50%; width:${ratio.toFixed(1)}%;"></div>`;
+
+      return `
+        <div class="diverging-row" data-tip="${escapeHtml(`${it.name}｜未實現損益 ${fmtSigned(it.pnlWan, 1, ' 萬')} (${fmtSigned(it.retPct, 1, '%')})`)}">
+          <div class="diverging-name">${escapeHtml(it.name)}</div>
+          <div class="diverging-track">
+            <div class="diverging-zero" style="left:50%;"></div>
+            ${barHtml}
+          </div>
+          <div class="num ${isPos ? 'up' : 'down'}" style="text-align:right; font-weight:700;">
+            ${fmtSigned(it.pnlWan, 1, '萬')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="chart-panel-title">
+        <span>⚖️ 個股盈虧貢獻「正負雙向橫條圖」</span>
+        ${isDemo ? '<span class="badge badge-gold">公開示意範本</span>' : '<span class="badge badge-brand">右紅賺・左綠賠</span>'}
+      </div>
+      <div class="chart-panel-sub">中軸向右為獲利功臣（紅）、向左為拖累失血點（綠），一眼鎖定汰弱目標</div>
+      <div style="max-height:245px; overflow-y:auto; padding-right:4px;">
+        ${rowsHtml}
+      </div>
+    `;
+  }
+
+  function renderValuationQuadrantChart(snap) {
+    const wrap = $('valuationQuadrantSvgWrap');
+    const badge = $('quadrantModeBadge');
+    const tmMap = state.market?.ticker_metrics || {};
+
+    let points = [];
+    if (snap) {
+      badge.textContent = '本機持股估值×趨勢象限（氣泡大小＝市值占比）';
+      snap.holdings.forEach((h) => {
+        const m = h.metrics || tmMap[h.code] || {};
+        const xPePct = m.pe_pct_5y ?? (h.code.startsWith('00') ? 50 : null);
+        const yBias60 = m.bias_ma60;
+        if (xPePct !== null && yBias60 !== null && yBias60 !== undefined) {
+          points.push({
+            code: h.code,
+            name: h.name,
+            x: Math.max(3, Math.min(97, Number(xPePct))),
+            y: Math.max(-24, Math.min(24, Number(yBias60))),
+            rawBias: Number(yBias60),
+            pe: m.pe,
+            pePct: xPePct,
+            weight: Math.max(5, Math.min(22, Math.sqrt(h.mktVal / snap.totalAssetsRaw) * 34)),
+            isEtf: h.code.startsWith('00'),
+          });
+        }
+      });
+    } else {
+      badge.textContent = '公開代表性權值龍頭象限（匯入後切換個人持股氣泡）';
+      Object.values(tmMap).forEach((m) => {
+        if (m.pe_pct_5y !== null && m.pe_pct_5y !== undefined && m.bias_ma60 !== null && m.bias_ma60 !== undefined) {
+          points.push({
+            code: m.code,
+            name: m.name,
+            x: Math.max(3, Math.min(97, Number(m.pe_pct_5y))),
+            y: Math.max(-24, Math.min(24, Number(m.bias_ma60))),
+            rawBias: Number(m.bias_ma60),
+            pe: m.pe,
+            pePct: m.pe_pct_5y,
+            weight: 8.5,
+            isEtf: false,
+          });
+        }
+      });
+    }
+
+    if (!points.length) {
+      wrap.innerHTML = `<div class="muted" style="padding:20px; text-align:center;">載入估值象限資料中...</div>`;
+      return;
+    }
+
+    const w = 740;
+    const h = 290;
+    const padL = 52;
+    const padR = 24;
+    const padT = 22;
+    const padB = 38;
+
+    const xOf = (pct) => padL + (pct / 100) * (w - padL - padR);
+    const yOf = (bias) => padT + ((25 - bias) / 50) * (h - padT - padB); // +25 top, -25 bottom
+    const midX = xOf(50);
+    const midY = yOf(0);
+
+    const bubbles = points.map((pt) => {
+      const cx = xOf(pt.x).toFixed(1);
+      const cy = yOf(pt.y).toFixed(1);
+      let fill = '#0ea5e9';
+      if (pt.y >= 0 && pt.x <= 50) fill = '#ef4444'; // 強勢且便宜（黃金紅）
+      else if (pt.y >= 0 && pt.x > 50) fill = '#f59e0b'; // 強勢高估動能
+      else if (pt.y < 0 && pt.x > 60) fill = '#10b981'; // 偏貴且破季線（警戒綠）
+
+      const tip = `${pt.code} ${pt.name}｜${pt.isEtf ? 'ETF均線位階' : `PE ${pt.pe ?? '--'}x (5年位階 ${pt.pePct}%)`}｜季線乖離 ${fmtSigned(pt.rawBias, 1, '%')}`;
+      return `
+        <g data-tip="${escapeHtml(tip)}" style="cursor:pointer;">
+          <circle cx="${cx}" cy="${cy}" r="${pt.weight.toFixed(1)}" fill="${fill}" fill-opacity="0.72" stroke="#ffffff" stroke-width="1.3" />
+          <text x="${cx}" y="${(Number(cy) - pt.weight - 4).toFixed(1)}" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">${escapeHtml(pt.name)}</text>
+        </g>
+      `;
+    }).join('');
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="五年PE百分位與季線乖離四象限氣泡圖">
+        <!-- 四象限底色區塊 -->
+        <rect x="${padL}" y="${padT}" width="${midX - padL}" height="${midY - padT}" fill="rgba(239,68,68,0.06)" />
+        <rect x="${midX}" y="${padT}" width="${w - padR - midX}" height="${midY - padT}" fill="rgba(245,158,11,0.05)" />
+        <rect x="${padL}" y="${midY}" width="${midX - padL}" height="${h - padB - midY}" fill="rgba(14,165,233,0.05)" />
+        <rect x="${midX}" y="${midY}" width="${w - padR - midX}" height="${h - padB - midY}" fill="rgba(16,185,129,0.07)" />
+
+        <!-- 十字中軸線 -->
+        <line x1="${midX}" y1="${padT}" x2="${midX}" y2="${h - padB}" stroke="var(--border-strong)" stroke-dasharray="4 4" />
+        <line x1="${padL}" y1="${midY}" x2="${w - padR}" y2="${midY}" stroke="var(--border-strong)" stroke-width="1.4" />
+
+        <!-- 四象限文字標籤 -->
+        <text x="${padL + 10}" y="${padT + 16}" fill="var(--tw-up)" font-size="11" font-weight="700">🔥 左上：估值合理＋站上季線（黃金核心區）</text>
+        <text x="${w - padR - 10}" y="${padT + 16}" text-anchor="end" fill="#f59e0b" font-size="11" font-weight="700">🚀 右上：強勢動能區（順勢續抱勿追高）</text>
+        <text x="${padL + 10}" y="${h - padB - 10}" fill="var(--brand-primary)" font-size="11" font-weight="700">💎 左下：歷史低位階整理區（等待站回均線）</text>
+        <text x="${w - padR - 10}" y="${h - padB - 10}" text-anchor="end" fill="var(--tw-down)" font-size="11" font-weight="700">⚠️ 右下：估值偏高＋跌破季線（優先汰弱區）</text>
+
+        <!-- 座標刻度 -->
+        <text x="${padL}" y="${h - 12}" fill="var(--text-muted)" font-size="10.5">PE 0% (極便宜)</text>
+        <text x="${midX}" y="${h - 12}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">5年位階 50%</text>
+        <text x="${w - padR}" y="${h - 12}" text-anchor="end" fill="var(--text-muted)" font-size="10.5">PE 100% (極昂貴)</text>
+        <text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="var(--text-muted)" font-size="10">+25%</text>
+        <text x="${padL - 6}" y="${midY + 4}" text-anchor="end" fill="var(--text-primary)" font-size="10" font-weight="700">季線 0%</text>
+        <text x="${padL - 6}" y="${h - padB}" text-anchor="end" fill="var(--text-muted)" font-size="10">-25%</text>
+
+        ${bubbles}
+      </svg>
+    `;
+  }
+
   function renderProfitTab(snap) {
     const mirrorEl = $('billMirrorContainer');
     const detailCard = $('holdingsDetailCard');
     const totalBadge = $('portfolioTotalSummaryBadge');
+    const bucketChartPanel = $('bucketGroupedChartPanel');
+    const pnlChartPanel = $('pnlWaterfallChartPanel');
 
     if (!snap) {
       detailCard.hidden = true;
       totalBadge.innerHTML = `<span class="badge badge-gold">公開教學範例模式</span>`;
+
+      // 未匯入前亦呈現視覺化公開示意圖表，讓使用者先感受視覺效果
+      bucketChartPanel.innerHTML = renderBucketGroupedSvg(
+        [
+          { label: '成長核心範例', shortLabel: '成長核心(60%)', costWan: 480, valWan: 595 },
+          { label: '收息底座範例', shortLabel: '收息底座(20%)', costWan: 180, valWan: 215 },
+          { label: '聽消息波段範例', shortLabel: '波段題材股', costWan: 320, valWan: 272 },
+        ],
+        true
+      );
+      pnlChartPanel.innerHTML = renderDivergingPnlPanel(
+        [
+          { name: '市值成長核心範例', pnlWan: 92.0, retPct: 24.5 },
+          { name: '高息防禦ETF範例', pnlWan: 35.0, retPct: 19.4 },
+          { name: '傳產低效股範例', pnlWan: -11.5, retPct: -8.2 },
+          { name: '重倉景氣循環範例', pnlWan: -36.5, retPct: -13.8 },
+        ],
+        true
+      );
+
       mirrorEl.innerHTML = `
         <div class="locked-placeholder">
-          <div style="font-size:1.6rem;">🪞</div>
-          <h3>匯入本機部位，立即啟動「真實帳單績效照妖鏡」</h3>
-          <p>系統將自動把您的持股歸入「成長核心（如 0050/2330）」、「收息防禦底座（如 0056/00919/電信金融美債）」與「聽消息/景氣循環波段股」，殘酷對比各區塊真實報酬率與損益貢獻金額！</p>
-          <button type="button" class="btn btn-primary" data-open-vault="1">貼上本機匯入碼解鎖帳單照妖鏡</button>
+          <div style="font-size:1.5rem;">🪞</div>
+          <h3>匯入本機部位，立即將上方兩張圖切換為您的「真實帳單盈虧瀑布圖」</h3>
+          <p>系統將自動計算您每一檔持股的真實賺賠金額與三大部位貢獻，1 秒看清獲利引擎與失血點！</p>
+          <button type="button" class="btn btn-primary" data-open-vault="1">貼上本機匯入碼解鎖真實圖表</button>
         </div>
       `;
     } else {
       detailCard.hidden = false;
-      const signCls = colorClass(snap.rawTotalPnl);
       totalBadge.innerHTML = `
         <span class="badge ${snap.rawTotalPnl >= 0 ? 'badge-danger' : 'badge-safe'}" style="font-size:0.84rem; padding:5px 12px;">
           現股總損益：${fmtSigned(snap.rawTotalPnl, 0, ' 元')} (${fmtSigned(snap.rawTotalRetPct, 2, '%')})
@@ -557,23 +1051,27 @@
         {
           key: 'growth_core',
           title: '🚀 成長核心引擎',
+          shortLabel: '成長核心',
           desc: '市值型 ETF / 台積電 / AI 權值核心',
           match: (h) => h.bucket === 'growth_core',
         },
         {
           key: 'dividend_base',
           title: '🛡️ 收息與防禦底座',
+          shortLabel: '收息防禦底座',
           desc: '高息 ETF / 電信金融民生 / 美債20年',
           match: (h) => h.bucket === 'dividend_base' || h.bucket === 'bond_defensive',
         },
         {
           key: 'swing_trade',
           title: '🎢 聽消息 / 景氣循環波段股',
-          desc: '高波動單一題材、面板記憶體鋼鐵網通波段',
+          shortLabel: '景氣波段股',
+          desc: '高波動單一題材、記憶體鋼鐵零售網通',
           match: (h) => h.bucket !== 'growth_core' && h.bucket !== 'dividend_base' && h.bucket !== 'bond_defensive',
         },
       ];
 
+      const bucketSummaryData = [];
       const bucketCardsHtml = bucketDefs.map((b) => {
         const items = snap.holdings.filter(b.match);
         const cost = items.reduce((s, x) => s + x.totalCost, 0);
@@ -582,6 +1080,13 @@
         const ret = cost > 0 ? (pnl / cost) * 100 : 0;
         const shareOfEquity = snap.rawMarketVal > 0 ? (val / snap.rawMarketVal) * 100 : 0;
         const cls = colorClass(pnl);
+
+        bucketSummaryData.push({
+          label: b.title,
+          shortLabel: b.shortLabel,
+          costWan: cost / 10000,
+          valWan: val / 10000,
+        });
 
         const itemTags = items.map((x) =>
           `<span class="mini-tag">${escapeHtml(x.code)} ${escapeHtml(x.name)} <strong class="${colorClass(x.retPct)}">${fmtSigned(x.retPct, 1, '%')}</strong></span>`
@@ -611,9 +1116,19 @@
         `;
       }).join('');
 
+      bucketChartPanel.innerHTML = renderBucketGroupedSvg(bucketSummaryData, false);
+      pnlChartPanel.innerHTML = renderDivergingPnlPanel(
+        snap.holdings.map((h) => ({
+          name: `${h.code} ${h.name}`,
+          pnlWan: h.pnl / 10000,
+          retPct: h.retPct,
+        })),
+        false
+      );
+
       mirrorEl.innerHTML = `<div class="grid-3">${bucketCardsHtml}</div>`;
 
-      // 渲染 15 檔完整估值與技術健檢總表
+      // 渲染完整明細表
       const sortedHoldings = [...snap.holdings].sort((a, b) => b.mktVal - a.mktVal);
       const rowsHtml = sortedHoldings.map((h) => {
         const m = h.metrics || {};
@@ -673,7 +1188,6 @@
         </table>
       `;
 
-      // 首次載入本機部位時，自動將真實總資產同步至 6-2-2 模擬器起始值
       if (!state.simSyncedWithProfile) {
         const realWan = Math.round(snap.totalAssetsRaw / 10000);
         const slider = $('simInitialWan');
@@ -684,6 +1198,7 @@
       }
     }
 
+    renderValuationQuadrantChart(snap);
     renderSim622();
   }
 
@@ -702,7 +1217,6 @@
     $('simSatRetVal').textContent = `${fmtNum(satR * 100, 1)}%`;
     $('simDragRetVal').textContent = `${fmtNum(dragR * 100, 1)}%`;
 
-    // 6-2-2 加權組合年化報酬率
     const blend622 = 0.6 * coreR + 0.2 * baseR + 0.2 * satR;
     const years = 5;
     const pts622 = [initWan];
@@ -733,31 +1247,33 @@
         <div class="stat-tile-note">組合加權年化約 ${fmtNum(blend622 * 100, 2)}%</div>
       </div>
       <div class="stat-tile">
-        <div class="stat-tile-label">5 年多創造超額財富差距</div>
+        <div class="stat-tile-label">5 年多創造超額財富開口</div>
         <div class="stat-tile-val" style="color:var(--brand-primary);">${fmtSigned(diffWan, 1, ' 萬')}</div>
         <div class="stat-tile-note">對照未汰弱組合終值 ${fmtNum(endDrag, 1)} 萬</div>
       </div>
     `;
 
-    $('sim622ChartBox').innerHTML = buildDualLineSvg(
+    $('sim622ChartBox').innerHTML = buildDualAreaScissorsSvg(
       pts622,
       ptsDrag,
       ['現在', '第1年', '第2年', '第3年', '第4年', '第5年'],
       '6-2-2 獲利王配置',
-      '未汰弱波段拖累組'
+      '未汰弱波段拖累組',
+      'simGrad622'
     );
   }
 
-  function buildDualLineSvg(seriesA, seriesB, labels, nameA, nameB) {
-    const w = 520;
-    const h = 220;
-    const padL = 52;
-    const padR = 20;
-    const padT = 26;
+  /* 升級版：附剪刀差陰影面積與懸停提示之雙曲線圖 */
+  function buildDualAreaScissorsSvg(seriesA, seriesB, labels, nameA, nameB, gradId) {
+    const w = 530;
+    const h = 235;
+    const padL = 54;
+    const padR = 22;
+    const padT = 28;
     const padB = 34;
     const allVals = [...seriesA, ...seriesB];
     const minV = Math.min(...allVals) * 0.94;
-    const maxV = Math.max(...allVals) * 1.05 || 100;
+    const maxV = Math.max(...allVals) * 1.06 || 100;
     const span = Math.max(1, maxV - minV);
 
     const xOf = (i) => padL + (i / (labels.length - 1)) * (w - padL - padR);
@@ -766,11 +1282,26 @@
     const pathA = seriesA.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
     const pathB = seriesB.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
 
-    const dotsA = seriesA.map((v, i) => `<circle cx="${xOf(i).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="4" fill="var(--brand-primary)" />`).join('');
-    const dotsB = seriesB.map((v, i) => `<circle cx="${xOf(i).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="3.5" fill="var(--text-muted)" />`).join('');
+    // 剪刀差夾層多邊形面積
+    const forwardA = seriesA.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' L');
+    const backwardB = [...seriesB].reverse().map((v, revIdx) => {
+      const i = seriesB.length - 1 - revIdx;
+      return `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`;
+    }).join(' L');
+    const scissorsPoly = `M${forwardA} L${backwardB} Z`;
+
+    const dotsA = seriesA.map((v, i) => {
+      const gap = (v - seriesB[i]).toFixed(1);
+      const tip = `${labels[i]}｜${nameA}：${fmtNum(v, 1)} 萬 vs ${nameB}：${fmtNum(seriesB[i], 1)} 萬（差距 ${gap >= 0 ? '+' : ''}${gap} 萬）`;
+      return `<circle cx="${xOf(i).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="5" fill="var(--brand-primary)" stroke="var(--bg-surface)" stroke-width="1.5" data-tip="${escapeHtml(tip)}" style="cursor:pointer;" />`;
+    }).join('');
+
+    const dotsB = seriesB.map((v, i) =>
+      `<circle cx="${xOf(i).toFixed(1)}" cy="${yOf(v).toFixed(1)}" r="3.5" fill="var(--text-muted)" />`
+    ).join('');
 
     const xLabels = labels.map((lb, i) =>
-      `<text x="${xOf(i).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="var(--text-muted)" font-size="11">${lb}</text>`
+      `<text x="${xOf(i).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">${lb}</text>`
     ).join('');
 
     const yTicks = [0, 0.5, 1].map((t) => {
@@ -778,27 +1309,34 @@
       const y = yOf(val).toFixed(1);
       return `
         <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border-subtle)" stroke-dasharray="3 3" />
-        <text x="${padL - 6}" y="${Number(y) + 4}" text-anchor="end" fill="var(--text-muted)" font-size="10.5">${fmtNum(val, 0)}萬</text>
+        <text x="${padL - 6}" y="${Number(y) + 4}" text-anchor="end" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">${fmtNum(val, 0)}萬</text>
       `;
     }).join('');
 
     return `
-      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${nameA} 與 ${nameB} 成長曲線比較圖">
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${nameA} 與 ${nameB} 複利剪刀差面積比較圖">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--brand-primary)" stop-opacity="0.30" />
+            <stop offset="100%" stop-color="var(--brand-primary)" stop-opacity="0.04" />
+          </linearGradient>
+        </defs>
         ${yTicks}
+        <path d="${scissorsPoly}" fill="url(#${gradId})" />
         <path d="${pathB}" fill="none" stroke="var(--text-muted)" stroke-width="2.2" stroke-dasharray="5 4" />
         <path d="${pathA}" fill="none" stroke="var(--brand-primary)" stroke-width="3.2" />
         ${dotsB}
         ${dotsA}
         ${xLabels}
-        <circle cx="${padL + 6}" cy="12" r="4" fill="var(--brand-primary)" />
-        <text x="${padL + 15}" y="16" fill="var(--text-primary)" font-size="11" font-weight="600">${escapeHtml(nameA)}</text>
-        <circle cx="${padL + 165}" cy="12" r="4" fill="var(--text-muted)" />
-        <text x="${padL + 174}" y="16" fill="var(--text-secondary)" font-size="11">${escapeHtml(nameB)}</text>
+        <circle cx="${padL + 6}" cy="13" r="4.5" fill="var(--brand-primary)" />
+        <text x="${padL + 15}" y="17" fill="var(--text-primary)" font-size="11" font-weight="700">${escapeHtml(nameA)}</text>
+        <circle cx="${padL + 185}" cy="13" r="4" fill="var(--text-muted)" />
+        <text x="${padL + 194}" y="17" fill="var(--text-secondary)" font-size="11">${escapeHtml(nameB)}</text>
       </svg>
     `;
   }
 
-  /* -------------------- 分頁 3：邊際雷達 -------------------- */
+  /* -------------------- 分頁 3：邊際雷達（雙軌營收爆發長條圖 ＋ 加速×營益率氣泡圖 ＋ 高設質警戒橫條） -------------------- */
   function populateRadarIndustries() {
     const leaders = state.market?.marginal_leaders || [];
     const indSet = new Set(leaders.map((x) => x.industry).filter(Boolean));
@@ -833,6 +1371,84 @@
       })
       .sort((a, b) => (Number(b[sortKey]) || 0) - (Number(a[sortKey]) || 0));
 
+    // 圖表 3A：前 8 強「累計 YoY vs 最新單月 YoY」雙軌爆發對比圖
+    const top8 = filtered.slice(0, 8);
+    const maxYoy = Math.max(50, ...top8.map((r) => Math.max(r.monthly_yoy || 0, r.cum_yoy || 0)));
+    $('marginalDualBarPanel').innerHTML = `
+      <div class="chart-panel-title">
+        <span>🔥 前 8 強「最新單月 YoY vs 累計 YoY」雙軌加速圖</span>
+      </div>
+      <div class="chart-legend">
+        <span class="legend-item"><span class="legend-dot" style="background:var(--tw-up);"></span>最新單月營收 YoY (衝刺斜率)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#64748b;"></span>前月累計 YoY (原基準)</span>
+      </div>
+      <div>
+        ${top8.map((r) => {
+          const wMon = Math.max(4, Math.min(100, (Math.max(0, r.monthly_yoy) / maxYoy) * 100));
+          const wCum = Math.max(2, Math.min(100, (Math.max(0, r.cum_yoy) / maxYoy) * 100));
+          return `
+            <div class="dual-bar-row" data-tip="${escapeHtml(`${r.code} ${r.name}｜單月 YoY +${r.monthly_yoy}% vs 累計 YoY ${fmtSigned(r.cum_yoy, 1, '%')}（邊際加速 +${r.accel_gap} pt）`)}">
+              <div class="dual-bar-head">
+                <span><strong>${escapeHtml(r.code)} ${escapeHtml(r.name)}</strong> <span class="muted" style="font-size:0.72rem;">${escapeHtml(r.industry)}</span></span>
+                <span class="num up"><strong>單月 +${fmtNum(r.monthly_yoy, 1)}%</strong> <span class="muted">(加速 +${fmtNum(r.accel_gap, 0)}pt)</span></span>
+              </div>
+              <div class="dual-bar-tracks">
+                <div class="dual-bar-line" style="width:${wMon.toFixed(1)}%; background:linear-gradient(90deg, #f97316, var(--tw-up));"></div>
+                <div class="dual-bar-line" style="width:${wCum.toFixed(1)}%; background:#64748b; opacity:0.65;"></div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<div class="muted">無符合條件標的</div>'}
+      </div>
+    `;
+
+    // 圖表 3B：邊際加速差 (X) × Q3 營益率 (Y) 品質散佈氣泡圖
+    const scatterItems = filtered.slice(0, 30);
+    const sw = 460;
+    const sh = 245;
+    const spL = 44;
+    const spR = 18;
+    const spT = 20;
+    const spB = 34;
+    const maxGap = Math.max(60, ...scatterItems.map((x) => Math.min(220, x.accel_gap || 0))) * 1.08;
+    const maxMargin = Math.max(25, ...scatterItems.map((x) => Math.min(60, x.op_margin || 0))) * 1.1;
+
+    const sxOf = (g) => spL + (Math.min(maxGap, Math.max(0, g)) / maxGap) * (sw - spL - spR);
+    const syOf = (m) => spT + (1 - Math.min(maxMargin, Math.max(0, m)) / maxMargin) * (sh - spT - spB);
+
+    const scatterDots = scatterItems.map((r, idx) => {
+      const cx = sxOf(r.accel_gap).toFixed(1);
+      const cy = syOf(r.op_margin).toFixed(1);
+      const rad = Math.max(5.5, Math.min(13, Math.log10((r.monthly_rev_yi || 1) + 1) * 6.5));
+      const tip = `${r.code} ${r.name} (${r.industry})｜加速差 +${r.accel_gap}pt｜Q3 營益率 ${r.op_margin}%｜Q3 EPS ${r.eps}元`;
+      return `
+        <g data-tip="${escapeHtml(tip)}" style="cursor:pointer;">
+          <circle cx="${cx}" cy="${cy}" r="${rad.toFixed(1)}" fill="${idx < 6 ? 'var(--tw-up)' : 'var(--brand-primary)'}" fill-opacity="0.72" stroke="#fff" stroke-width="1" />
+          ${idx < 8 ? `<text x="${cx}" y="${(Number(cy) - rad - 3).toFixed(1)}" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700">${escapeHtml(r.name)}</text>` : ''}
+        </g>
+      `;
+    }).join('');
+
+    $('marginalScatterPanel').innerHTML = `
+      <div class="chart-panel-title">
+        <span>💎 營收加速差 × Q3 營益率「真獲利品質氣泡圖」</span>
+      </div>
+      <div class="chart-panel-sub">越往右上角代表「營收爆發力強 ＋ 本業毛利營益率高」（氣泡大小＝當月營收規模）</div>
+      <div class="interactive-svg-wrap">
+        <svg viewBox="0 0 ${sw} ${sh}" role="img" aria-label="營收邊際加速差與營業利益率散佈圖">
+          <rect x="${sxOf(maxGap * 0.35)}" y="${spT}" width="${sw - spR - sxOf(maxGap * 0.35)}" height="${syOf(15) - spT}" fill="rgba(239,68,68,0.07)" rx="6" />
+          <text x="${sw - spR - 8}" y="${spT + 14}" text-anchor="end" fill="var(--tw-up)" font-size="10" font-weight="700">★ 右上黃金雙優區 (高加速+高營益率)</text>
+          <line x1="${spL}" y1="${sh - spB}" x2="${sw - spR}" y2="${sh - spB}" stroke="var(--border-strong)" />
+          <line x1="${spL}" y1="${spT}" x2="${spL}" y2="${sh - spB}" stroke="var(--border-strong)" />
+          <text x="${(spL + sw - spR) / 2}" y="${sh - 8}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">邊際加速差 (單月YoY - 累計YoY, +pt) ➔</text>
+          <text x="${spL - 6}" y="${spT + 8}" text-anchor="end" fill="var(--text-muted)" font-size="10">${fmtNum(maxMargin, 0)}%</text>
+          <text x="${spL - 6}" y="${sh - spB}" text-anchor="end" fill="var(--text-muted)" font-size="10">0%</text>
+          ${scatterDots}
+        </svg>
+      </div>
+    `;
+
+    // 表格明細
     $('marginalTableWrap').innerHTML = `
       <table class="data-table">
         <thead>
@@ -907,8 +1523,26 @@
       </table>
     `;
 
-    // 董監高設質表
+    // 董監高設質視覺橫條 ＋ 表格
     const pledges = state.market?.insider_alerts?.high_pledge || [];
+    $('highPledgeVisualBars').innerHTML = `
+      <div class="chart-panel">
+        <div class="chart-panel-sub" style="margin-bottom:8px;">前 6 名極端董監設質比例視覺警戒條（黃線 50% 警戒 / 紅底 >80% 斷頭高危）</div>
+        ${pledges.slice(0, 6).map((p) => `
+          <div style="margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.78rem; margin-bottom:2px;">
+              <span><strong>${escapeHtml(p.code)} ${escapeHtml(p.name)}</strong> <span class="muted">(${fmtNum(p.pledge_lots)} 張質押)</span></span>
+              <strong class="num up">${fmtNum(p.board_pledge_pct, 1)}%</strong>
+            </div>
+            <div class="xray-bar-bg" style="height:9px; position:relative;">
+              <div class="xray-bar-fill" style="width:${Math.min(100, p.board_pledge_pct).toFixed(1)}%; background:linear-gradient(90deg, #f59e0b, #ef4444);"></div>
+              <div style="position:absolute; left:50%; top:0; bottom:0; width:1.5px; background:#fbbf24;"></div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
     $('highPledgeTableWrap').innerHTML = `
       <table class="data-table" style="min-width:520px;">
         <thead>
@@ -920,7 +1554,7 @@
           </tr>
         </thead>
         <tbody>
-          ${pledges.slice(0, 25).map((p) => `
+          ${pledges.slice(0, 20).map((p) => `
             <tr>
               <td>
                 <strong>${escapeHtml(p.code)} ${escapeHtml(p.name)}</strong>
@@ -936,72 +1570,139 @@
     `;
   }
 
-  /* -------------------- 分頁 4：穿透 X 光 -------------------- */
+  /* -------------------- 分頁 4：穿透 X 光（表面 vs 穿透並排雙圓環圖 ＋ 四大 ETF 100% 堆疊橫條圖） -------------------- */
   function renderXrayTab(snap) {
     const etfMeta = state.market?.etf_xray || {};
+    const dualDonutEl = $('xrayDualDonutContainer');
     const compEl = $('xrayComparisonContainer');
 
     $('xraySurfaceBtn').classList.toggle('active', state.xrayMode === 'surface');
     $('xrayPenetratedBtn').classList.toggle('active', state.xrayMode === 'penetrated');
 
+    // 準備雙圓環資料（未匯入時提供公開範本，匯入後計算本人真實穿透）
+    let isDemo = false;
+    let total = 10000000;
+    let direct2330 = 350000;
+    let etfTotalVal = 4400000;
+    let otherTechIndiv = 3500000;
+    let nonTechDirect = 1150000;
+    let bondAndCash = 600000;
+    let hidden2330 = 2100000;
+    let hiddenOtherTech = 1350000;
+
     if (!snap) {
-      compEl.innerHTML = `
-        <div class="locked-placeholder">
-          <div style="font-size:1.6rem;">🔬</div>
-          <h3>匯入本機部位後即可對比「表面帳單占比 vs 穿透後真實台積電 / AI 總曝險」</h3>
-          <p>許多投資人以為自己台積電買很少，穿透 0050（含約 58% 台積電）與主動成長 ETF 後才發現真實半導體與 AI 曝險超過總資產 7 成！下方可先瀏覽公開四大 ETF 底層結構。</p>
-          <button type="button" class="btn btn-primary" data-open-vault="1">貼上本機匯入碼啟動 X 光穿透</button>
-        </div>
-      `;
+      isDemo = true;
     } else {
-      const total = snap.totalAssetsRaw;
-      const direct2330 = snap.holdings.find((h) => h.code === '2330')?.mktVal || 0;
+      total = snap.totalAssetsRaw;
+      direct2330 = snap.holdings.find((h) => h.code === '2330')?.mktVal || 0;
       const techIndivCodes = new Set(['2330', '2317', '2408', '3702', '4906', '2454', '2308', '2382', '2303', '3034']);
       const directTechIndiv = snap.holdings
         .filter((h) => !h.code.startsWith('00') && techIndivCodes.has(h.code))
         .reduce((s, h) => s + h.mktVal, 0);
-      const etfTotalVal = snap.holdings
+      otherTechIndiv = Math.max(0, directTechIndiv - direct2330);
+      etfTotalVal = snap.holdings
         .filter((h) => h.code.startsWith('00') && !h.isBond)
         .reduce((s, h) => s + h.mktVal, 0);
-      const bondAndCash = snap.cash + snap.holdings.filter((h) => h.isBond).reduce((s, h) => s + h.mktVal, 0);
+      bondAndCash = snap.cash + snap.holdings.filter((h) => h.isBond).reduce((s, h) => s + h.mktVal, 0);
+      nonTechDirect = Math.max(0, total - direct2330 - otherTechIndiv - etfTotalVal - bondAndCash);
 
-      // 穿透計算隱藏在 ETF 裡的台積電與 AI/電子金額
-      let hidden2330 = 0;
-      let hiddenTech = 0;
+      hidden2330 = 0;
+      let hiddenTechTotal = 0;
       snap.holdings.forEach((h) => {
         const meta = etfMeta[h.code];
         if (meta) {
           hidden2330 += h.mktVal * (meta.tsmc_weight / 100);
-          hiddenTech += h.mktVal * (meta.ai_tech_weight / 100);
+          hiddenTechTotal += h.mktVal * (meta.ai_tech_weight / 100);
         }
       });
+      hiddenOtherTech = Math.max(0, hiddenTechTotal - hidden2330);
+    }
 
-      const true2330 = direct2330 + hidden2330;
-      const trueTechAll = directTechIndiv + hiddenTech;
-      const nonTechVal = Math.max(0, total - trueTechAll - bondAndCash);
+    const true2330 = direct2330 + hidden2330;
+    const trueOtherTech = otherTechIndiv + hiddenOtherTech;
+    const trueAllTech = true2330 + trueOtherTech;
+    const trueNonTech = Math.max(0, total - trueAllTech - bondAndCash);
 
+    const surfaceDonut = buildDonutSvg(
+      [
+        { label: '表面 2330 現股', value: direct2330, color: '#f59e0b' },
+        { label: '台股 ETF 黑盒未拆解', value: etfTotalVal, color: '#64748b' },
+        { label: '其他電子個股', value: otherTechIndiv, color: '#0ea5e9' },
+        { label: '金融傳產民生', value: nonTechDirect, color: '#14b8a6' },
+        { label: '美債與機動現金', value: bondAndCash, color: '#10b981' },
+      ],
+      '表面台積電占比',
+      `${((direct2330 / total) * 100).toFixed(1)}%`,
+      190
+    );
+
+    const penetratedDonut = buildDonutSvg(
+      [
+        { label: '穿透後真實 2330 台積電', value: true2330, color: '#f59e0b' },
+        { label: '其他 AI / 半導體 / 電子', value: trueOtherTech, color: '#0ea5e9' },
+        { label: '金融 / 電信 / 民生傳產', value: trueNonTech, color: '#14b8a6' },
+        { label: '美債與機動現金', value: bondAndCash, color: '#10b981' },
+      ],
+      '穿透真實台積電',
+      `${((true2330 / total) * 100).toFixed(1)}%`,
+      190
+    );
+
+    dualDonutEl.innerHTML = `
+      ${isDemo ? `<div style="margin-bottom:10px;"><span class="badge badge-gold">公開視覺範本模式：匯入本機部位後將自動替換為您真實資產的雙環 X 光圖</span></div>` : ''}
+      <div class="dual-donut-grid">
+        <div class="donut-box">
+          <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px;">📄 穿透前：券商表面帳單視角</div>
+          ${surfaceDonut}
+          <div class="chart-legend" style="margin-top:10px; justify-content:center;">
+            <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>2330現股 ${((direct2330 / total) * 100).toFixed(1)}%</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#64748b;"></span>ETF黑盒 ${((etfTotalVal / total) * 100).toFixed(1)}%</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#0ea5e9;"></span>其他電子 ${((otherTechIndiv / total) * 100).toFixed(1)}%</span>
+          </div>
+        </div>
+
+        <div class="donut-box" style="border-color:var(--brand-primary);">
+          <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px; color:var(--brand-primary);">🔬 穿透後：X 光真實底層總曝險</div>
+          ${penetratedDonut}
+          <div class="chart-legend" style="margin-top:10px; justify-content:center;">
+            <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>真實台積電 ${((true2330 / total) * 100).toFixed(1)}%</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#0ea5e9;"></span>其他AI電子 ${((trueOtherTech / total) * 100).toFixed(1)}%</span>
+            <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span>債＋現金 ${((bondAndCash / total) * 100).toFixed(1)}%</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (!snap) {
+      compEl.innerHTML = `
+        <div class="locked-placeholder" style="padding:18px;">
+          <p style="margin-bottom:10px;">點擊下方貼上本機匯入碼，即可精算您個人隱藏在 0050 / 00981A 內的「隱形台積電新台幣金額」與「真實 AI 電子總曝險百分比」。</p>
+          <button type="button" class="btn btn-primary" data-open-vault="1">貼上本機匯入碼精算個人穿透金額</button>
+        </div>
+      `;
+    } else {
       const surface2330Pct = (direct2330 / total) * 100;
       const true2330Pct = (true2330 / total) * 100;
-      const surfaceTechPct = (directTechIndiv / total) * 100;
-      const trueTechPct = (trueTechAll / total) * 100;
+      const surfaceTechPct = ((direct2330 + otherTechIndiv) / total) * 100;
+      const trueTechPct = (trueAllTech / total) * 100;
 
       const isPen = state.xrayMode === 'penetrated';
       const rows = isPen
         ? [
             { label: '🔥 穿透後「真實 2330 台積電」總曝險（現股＋0050/00981A 內含）', val: true2330, pct: true2330Pct, gold: true },
-            { label: '⚡ 穿透後「真實 AI / 半導體 / 電子股」總曝險（含全數台股 ETF 底層電子）', val: trueTechAll, pct: trueTechPct, gold: false },
-            { label: '🏦 穿透後「金融 / 電信 / 食品民生傳產」真實占比', val: nonTechVal, pct: (nonTechVal / total) * 100, gold: false },
+            { label: '⚡ 穿透後「真實 AI / 半導體 / 電子股」總曝險（含全數台股 ETF 底層電子）', val: trueAllTech, pct: trueTechPct, gold: false },
+            { label: '🏦 穿透後「金融 / 電信 / 食品民生傳產」真實占比', val: trueNonTech, pct: (trueNonTech / total) * 100, gold: false },
             { label: '🛡️ 美債 20 年 ETF ＋ 帳外機動現金緩衝', val: bondAndCash, pct: (bondAndCash / total) * 100, gold: false },
           ]
         : [
             { label: '📄 表面帳單「2330 台積電」現股直接占比（未計入 ETF 內含部位）', val: direct2330, pct: surface2330Pct, gold: true },
             { label: '📦 表面帳單「台股 ETF 合計 (0050/0056/00919/00981A)」模糊黑盒占比', val: etfTotalVal, pct: (etfTotalVal / total) * 100, gold: false },
-            { label: '💻 表面帳單「電子個股直接持有 (鴻海/南亞科/大聯大/正文等)」占比', val: directTechIndiv - direct2330, pct: ((directTechIndiv - direct2330) / total) * 100, gold: false },
+            { label: '💻 表面帳單「電子個股直接持有 (鴻海/南亞科/大聯大/正文等)」占比', val: otherTechIndiv, pct: (otherTechIndiv / total) * 100, gold: false },
             { label: '🛡️ 美債 20 年 ETF ＋ 帳外機動現金緩衝', val: bondAndCash, pct: (bondAndCash / total) * 100, gold: false },
           ];
 
       compEl.innerHTML = `
-        <div class="grid-2" style="margin-bottom:16px;">
+        <div class="grid-2" style="margin-bottom:14px;">
           <div class="stat-tile">
             <div class="stat-tile-label">台積電 (2330) 表面帳單 vs X光穿透真實占比</div>
             <div class="stat-tile-val">
@@ -1014,10 +1715,9 @@
             <div class="stat-tile-val">
               <span class="muted">${fmtNum(surfaceTechPct, 1)}%</span> ➔ <span style="color:var(--brand-primary);">${fmtNum(trueTechPct, 1)}%</span>
             </div>
-            <div class="stat-tile-note">穿透後總計 <strong>${fmtNum(Math.round(trueTechAll / 10000))} 萬</strong> 高度連動電子景氣，故減碼弱勢記憶體/網通極為關鍵！</div>
+            <div class="stat-tile-note">穿透後總計 <strong>${fmtNum(Math.round(trueAllTech / 10000))} 萬</strong> 高度連動科技週期，故減碼弱勢記憶體/網通極為關鍵！</div>
           </div>
         </div>
-
         <div>
           ${rows.map((r) => `
             <div class="xray-bar-row">
@@ -1034,9 +1734,45 @@
       `;
     }
 
-    // 四大 ETF 成分股拆解卡
+    // 圖表 4B：四大 ETF 100% 堆疊結構橫條圖
+    const etfCodes = ['0050', '0056', '00919', '00981A'];
+    $('etfStackedChartPanel').innerHTML = `
+      <div class="chart-panel-title">
+        <span>📊 四大 ETF 底層產業含金量 100% 堆疊橫條對比</span>
+      </div>
+      <div class="chart-legend">
+        <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>2330 台積電</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#0ea5e9;"></span>其他 AI / 半導體 / 電子</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#14b8a6;"></span>金融控股</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#64748b;"></span>航運 / 傳產民生</span>
+      </div>
+      ${etfCodes.map((code) => {
+        const info = etfMeta[code];
+        if (!info) return '';
+        const w2330 = info.tsmc_weight || 0;
+        const wOtherTech = Math.max(0, (info.ai_tech_weight || 0) - w2330);
+        const wFin = info.finance_weight || 0;
+        const wNon = Math.max(0, 100 - w2330 - wOtherTech - wFin);
+        return `
+          <div class="stacked-bar-row">
+            <div style="display:flex; justify-content:space-between; font-size:0.81rem; margin-bottom:4px;">
+              <strong>${escapeHtml(info.code)} ${escapeHtml(info.name)} (${escapeHtml(info.type)})</strong>
+              <span class="muted num">總電子含金量 ${fmtNum(info.ai_tech_weight, 1)}%</span>
+            </div>
+            <div class="stacked-bar-track">
+              ${w2330 > 0 ? `<div class="stacked-seg" style="width:${w2330}%; background:#f59e0b;" data-tip="${code} 台積電權重：${w2330}%">${w2330 >= 8 ? `台積 ${w2330}%` : ''}</div>` : ''}
+              <div class="stacked-seg" style="width:${wOtherTech}%; background:#0ea5e9;" data-tip="${code} 其他AI電子權重：${wOtherTech.toFixed(1)}%">電子 ${wOtherTech.toFixed(0)}%</div>
+              <div class="stacked-seg" style="width:${wFin}%; background:#14b8a6;" data-tip="${code} 金融權重：${wFin}%">${wFin >= 8 ? `金融 ${wFin}%` : ''}</div>
+              <div class="stacked-seg" style="width:${wNon}%; background:#64748b;" data-tip="${code} 傳產航運權重：${wNon.toFixed(1)}%">${wNon >= 10 ? `傳產 ${wNon.toFixed(0)}%` : ''}</div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    `;
+
+    // 四大 ETF 成分股卡片
     const userHoldMap = Object.fromEntries((snap?.holdings || []).map((h) => [h.code, h]));
-    $('etfAnatomyGrid').innerHTML = ['0050', '0056', '00919', '00981A'].map((code) => {
+    $('etfAnatomyGrid').innerHTML = etfCodes.map((code) => {
       const info = etfMeta[code];
       if (!info) return '';
       const myEtf = userHoldMap[code];
@@ -1076,7 +1812,69 @@
     }).join('');
   }
 
-  /* -------------------- 分頁 5：股息複利 -------------------- */
+  /* -------------------- 分頁 5：股息複利（1~12 月現金流柱狀圖 ＋ 月曆 ＋ 10年剪刀差圖） -------------------- */
+  function renderMonthlyDividendBarSvg(months, isUnlocked, curMonth) {
+    const w = 740;
+    const h = 215;
+    const padL = 54;
+    const padR = 20;
+    const padT = 26;
+    const padB = 34;
+
+    const vals = months.map((m) => (isUnlocked ? Math.round(m.amount) : m.items.length));
+    const maxV = Math.max(1, ...vals) * 1.18;
+    const avgV = vals.reduce((s, v) => s + v, 0) / 12;
+
+    const colW = (w - padL - padR) / 12;
+    const barW = Math.min(34, colW * 0.58);
+    const baseLine = h - padB;
+    const yOf = (v) => padT + (1 - v / maxV) * (h - padT - padB);
+
+    const bars = months.map((mc, i) => {
+      const v = vals[i];
+      const x = padL + colW * (i + 0.5) - barW / 2;
+      const y = yOf(v);
+      const bh = Math.max(2, baseLine - y);
+      const isCur = mc.m === curMonth;
+      const isPeak = v >= maxV * 0.6;
+      const fill = isCur ? '#f59e0b' : isPeak ? 'var(--tw-up)' : 'var(--brand-primary)';
+      const tip = isUnlocked
+        ? `${mc.m} 月預估領息：NT$ ${fmtNum(v)} 元｜${mc.items.map((x) => x.text).join('、') || '當月無除息入帳'}`
+        : `${mc.m} 月公開代表性除息標的：共 ${v} 檔 (${mc.items.map((x) => x.code).join('、')})`;
+
+      return `
+        <g data-tip="${escapeHtml(tip)}" style="cursor:pointer;">
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" rx="5" />
+          ${v > 0 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="700" font-family="var(--font-mono)">${isUnlocked ? (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v) : v + '檔'}</text>` : ''}
+          <text x="${(x + barW / 2).toFixed(1)}" y="${h - 11}" text-anchor="middle" fill="${isCur ? '#f59e0b' : 'var(--text-muted)'}" font-size="11" font-weight="${isCur ? '800' : '600'}">${mc.m}月</text>
+        </g>
+      `;
+    }).join('');
+
+    const avgY = yOf(avgV).toFixed(1);
+
+    return `
+      <div class="chart-panel-title">
+        <span>📊 ${isUnlocked ? '1～12 月預估現金股息柱狀分布圖（含月均線）' : '1～12 月台股熱門 ETF / 權值股除息熱度分布圖'}</span>
+        <span class="badge badge-brand">${isUnlocked ? `月均現金流 $${fmtNum(Math.round(avgV))} 元` : '匯入後切換個人金額柱狀圖'}</span>
+      </div>
+      <div class="chart-legend">
+        <span class="legend-item"><span class="legend-dot" style="background:var(--tw-up);"></span>旺季高峰月</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--brand-primary);"></span>常態季配月</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>當下月份</span>
+        <span class="legend-item"><span class="legend-line" style="background:#10b981;"></span>月均基準虛線</span>
+      </div>
+      <div class="interactive-svg-wrap">
+        <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="1至12月股息分布柱狀圖">
+          <line x1="${padL}" y1="${baseLine}" x2="${w - padR}" y2="${baseLine}" stroke="var(--border-strong)" />
+          <line x1="${padL}" y1="${avgY}" x2="${w - padR}" y2="${avgY}" stroke="#10b981" stroke-width="1.6" stroke-dasharray="5 4" />
+          <text x="${padL - 6}" y="${Number(avgY) + 4}" text-anchor="end" fill="#10b981" font-size="9.5" font-weight="700">月均</text>
+          ${bars}
+        </svg>
+      </div>
+    `;
+  }
+
   function renderDividendTab(snap) {
     const divMeta = state.market?.dividend_meta || {};
     const curMonth = new Date().getMonth() + 1;
@@ -1089,9 +1887,9 @@
     if (!snap) {
       $('dividendAnnualBadge').innerHTML = `<span class="badge badge-gold">公開配息時程模式</span>`;
       $('dividendSummaryRow').innerHTML = `
-        <div class="locked-placeholder" style="padding:18px;">
-          <p style="margin-bottom:10px;">匯入本機部位後，月曆將自動乘上您的實際股數，精算 1～12 月預估領息金額、成本殖利率與月均被動現金流。</p>
-          <button type="button" class="btn btn-primary" data-open-vault="1">貼上本機匯入碼計算專屬領息月曆</button>
+        <div class="locked-placeholder" style="padding:16px;">
+          <p style="margin-bottom:10px;">匯入本機部位後，下方柱狀圖與月曆將自動乘上您的實際股數，精算 1～12 月預估領息金額、成本殖利率與月均被動現金流。</p>
+          <button type="button" class="btn btn-primary" data-open-vault="1">貼上本機匯入碼計算專屬領息柱狀圖</button>
         </div>
       `;
       Object.entries(divMeta).forEach(([code, meta]) => {
@@ -1099,6 +1897,7 @@
           months[m - 1].items.push({ code, text: `${code} (${meta.freq})` });
         });
       });
+      $('dividendBarChartPanel').innerHTML = renderMonthlyDividendBarSvg(months, false, curMonth);
     } else {
       let totalAnnualDiv = 0;
       snap.holdings.forEach((h) => {
@@ -1149,6 +1948,8 @@
           </div>
         </div>
       `;
+
+      $('dividendBarChartPanel').innerHTML = renderMonthlyDividendBarSvg(months, true, curMonth);
 
       if (!state.dripSyncedWithProfile && totalAnnualDiv > 0) {
         const eqWan = Math.round(snap.rawMarketVal / 10000);
@@ -1202,11 +2003,9 @@
 
     for (let y = 1; y <= 10; y++) {
       principal = principal * (1 + gDiv);
-      // 方案 A：股息領現花掉（僅保留原本金自然成長）
       spentCashAccum += curDiv;
       seriesSpend.push(Number(principal.toFixed(1)));
 
-      // 方案 B：股息 100% 自動回買 0050 參與年化複利
       dripPool0050 = (dripPool0050 + curDiv) * (1 + r0050);
       seriesReinvest.push(Number((principal + dripPool0050).toFixed(1)));
 
@@ -1230,16 +2029,17 @@
       </div>
     `;
 
-    $('dripChartBox').innerHTML = buildDualLineSvg(
+    $('dripChartBox').innerHTML = buildDualAreaScissorsSvg(
       seriesReinvest,
       seriesSpend,
       ['現在', 'Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'Y7', 'Y8', 'Y9', 'Y10'],
       '100% 股息回買 0050 總資產',
-      '股息領現花掉後剩餘本金'
+      '股息領現花掉後剩餘本金',
+      'dripGrad10Y'
     );
   }
 
-  /* -------------------- 狀態列、主題切換與保險箱視窗 -------------------- */
+  /* -------------------- 狀態列、主題、全域圖表懸浮提示與保險箱 -------------------- */
   function updatePrivacyBanner(snap) {
     const banner = $('privacyBanner');
     const txt = $('privacyBannerText');
@@ -1248,13 +2048,13 @@
 
     if (!snap) {
       banner.className = 'privacy-banner locked';
-      txt.innerHTML = `<span>🛡️ <strong>雲端零個資公開模式</strong>：GitHub 公開倉庫不含任何個人股數、成本或現金。點擊右側貼上本機匯入碼即可在瀏覽器解鎖專屬儀表板。</span>`;
+      txt.innerHTML = `<span>🛡️ <strong>雲端零個資公開模式</strong>：GitHub 公開倉庫不含任何個人股數、成本或現金。點擊右側貼上本機匯入碼即可將全站圖表切換為您的真實部位。</span>`;
       openBtn.textContent = '🔑 匯入本機部位';
       openBtn.className = 'btn btn-primary';
       bannerBtn.textContent = '貼上本機匯入碼';
     } else {
       banner.className = 'privacy-banner unlocked';
-      txt.innerHTML = `<span>✅ <strong>本機隱私部位已解鎖（僅存於此裝置 localStorage）</strong>：共載入 <strong>${snap.holdings.length} 檔現股</strong>＋機動現金，即時總資產 <strong class="num">${fmtNum(snap.totalAssetsRaw)} 元</strong>。</span>`;
+      txt.innerHTML = `<span>✅ <strong>本機隱私部位已解鎖（僅存於此裝置 localStorage）</strong>：全站視覺圖表已綁定您的 <strong>${snap.holdings.length} 檔現股</strong>＋機動現金，即時總資產 <strong class="num">${fmtNum(snap.totalAssetsRaw)} 元</strong>。</span>`;
       openBtn.textContent = '🔐 本機已解鎖・管理';
       openBtn.className = 'btn btn-unlocked';
       bannerBtn.textContent = '管理 / 匯出備份碼';
@@ -1335,19 +2135,40 @@
     }
   }
 
+  function bindGlobalChartTooltips() {
+    const tipEl = $('chartFloatingTip');
+    if (!tipEl) return;
+
+    const showTip = (e) => {
+      const target = e.target.closest('[data-tip]');
+      if (!target) {
+        tipEl.style.display = 'none';
+        return;
+      }
+      tipEl.textContent = target.getAttribute('data-tip');
+      tipEl.style.display = 'block';
+      const x = Math.min(window.innerWidth - 265, Math.max(10, e.clientX + 14));
+      const y = Math.max(10, e.clientY - 42);
+      tipEl.style.left = `${x}px`;
+      tipEl.style.top = `${y}px`;
+    };
+
+    document.addEventListener('mousemove', showTip);
+    document.addEventListener('scroll', () => {
+      tipEl.style.display = 'none';
+    }, { passive: true });
+  }
+
   function bindEvents() {
-    // 桌機與手機 5 分頁切換
     document.querySelectorAll('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // 深淺色切換
     $('themeToggleBtn').addEventListener('click', () => {
       const cur = document.documentElement.getAttribute('data-theme');
       applyTheme(cur === 'dark' ? 'light' : 'dark');
     });
 
-    // 開關本機保險箱 Modal
     $('openVaultBtn').addEventListener('click', openVaultModal);
     $('bannerImportBtn').addEventListener('click', openVaultModal);
     $('closeVaultModalBtn').addEventListener('click', closeVaultModal);
@@ -1356,7 +2177,6 @@
       if (e.target === $('vaultModal')) closeVaultModal();
     });
 
-    // 動態委派事件（打勾分批減碼、跳轉分頁、開啟匯入窗）
     document.body.addEventListener('change', (e) => {
       const chk = e.target.closest('[data-check-id]');
       if (chk) {
@@ -1389,7 +2209,6 @@
       renderMorningTab(computePortfolioSnapshot());
     });
 
-    // 儲存並解鎖本機部位
     $('saveVaultBtn').addEventListener('click', () => {
       const raw = $('vaultImportTextarea').value;
       const msg = $('vaultFeedbackMsg');
@@ -1400,7 +2219,7 @@
         state.dripSyncedWithProfile = false;
         localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(parsed));
         msg.style.color = 'var(--tw-down)';
-        msg.textContent = `✅ 成功匯入 ${parsed.holdings.length} 檔持股至本機 localStorage！`;
+        msg.textContent = `✅ 成功匯入 ${parsed.holdings.length} 檔持股並更新全站視覺圖表！`;
         renderAll();
         setTimeout(closeVaultModal, 450);
       } catch (err) {
@@ -1409,7 +2228,6 @@
       }
     });
 
-    // 複製 Base64 匯出碼
     $('exportBase64Btn').addEventListener('click', async () => {
       const msg = $('vaultFeedbackMsg');
       if (!state.profile) {
@@ -1430,7 +2248,6 @@
       }
     });
 
-    // 清除本機個資
     $('clearVaultBtn').addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEYS.PROFILE);
       localStorage.removeItem(STORAGE_KEYS.CHECKED);
@@ -1442,17 +2259,14 @@
       renderAll();
     });
 
-    // 6-2-2 模擬器滑桿
     ['simInitialWan', 'simMonthlyWan', 'simCoreRet', 'simBaseRet', 'simSatRet', 'simDragRet'].forEach((id) => {
       $(id).addEventListener('input', renderSim622);
     });
 
-    // 邊際雷達搜尋與排序
     $('radarSearchInput').addEventListener('input', () => renderRadarTab(computePortfolioSnapshot()));
     $('radarIndustrySelect').addEventListener('change', () => renderRadarTab(computePortfolioSnapshot()));
     $('radarSortSelect').addEventListener('change', () => renderRadarTab(computePortfolioSnapshot()));
 
-    // 穿透 X 光切換
     $('xraySurfaceBtn').addEventListener('click', () => {
       state.xrayMode = 'surface';
       renderXrayTab(computePortfolioSnapshot());
@@ -1462,12 +2276,10 @@
       renderXrayTab(computePortfolioSnapshot());
     });
 
-    // 股息 10 年複利滑桿
     ['dripBaseWan', 'dripAnnualDivWan', 'drip0050Return', 'dripDivGrowth'].forEach((id) => {
       $(id).addEventListener('input', renderDripSim);
     });
 
-    // PWA 安裝提示
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       state.deferredPwaPrompt = e;
@@ -1481,13 +2293,14 @@
       state.deferredPwaPrompt = null;
       $('pwaInstallBtn').hidden = true;
     });
+
+    bindGlobalChartTooltips();
   }
 
   async function init() {
     loadLocalStorageState();
     bindEvents();
 
-    // 註冊 PWA Service Worker
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
