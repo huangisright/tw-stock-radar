@@ -1299,3 +1299,231 @@ input[type="range"] {
   display: none;
 }
 
+/* ==========================================================================
+   白話投資原理與概念小教室系統 (v3.2 Concept Guide UI)
+   ========================================================================== */
+.help-pill {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--brand-soft);
+  color: var(--brand-primary);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.help-pill:hover {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--text-inverse);
+}
+
+.help-pill:active {
+  transform: scale(0.96);
+}
+
+.th-help {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+  font-size: 0.68rem;
+  font-weight: 800;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  margin-left: 3px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.th-help:hover {
+  background: var(--brand-primary);
+  color: var(--text-inverse);
+}
+
+/* 卡片內嵌「點開看懂這張圖」摺疊導讀盒 */
+details.guide-accordion {
+  margin: 10px 0 14px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-left: 3.5px solid var(--accent-gold);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+details.guide-accordion summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  user-select: none;
+}
+
+details.guide-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+details.guide-accordion summary::after {
+  content: '展開白話說明 ▾';
+  font-size: 0.75rem;
+  color: var(--brand-primary);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+details.guide-accordion[open] summary::after {
+  content: '收合說明 ▴';
+}
+
+.guide-accordion-body {
+  padding: 2px 14px 13px;
+  font-size: 0.83rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.guide-accordion-body p {
+  margin: 8px 0 0;
+}
+
+.guide-accordion-body strong {
+  color: var(--text-primary);
+}
+
+/* 白話原理閱讀抽屜 / 底部彈出視窗 (Mobile Bottom Sheet + Desktop Modal) */
+.concept-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background: rgba(5, 10, 20, 0.68);
+  backdrop-filter: blur(5px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (min-width: 720px) {
+  .concept-modal-backdrop {
+    align-items: center;
+    padding: 20px;
+  }
+}
+
+.concept-modal-backdrop.open {
+  display: flex;
+}
+
+.concept-dialog {
+  width: 100%;
+  max-width: 680px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px 20px 0 0;
+  padding: 20px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  box-shadow: var(--shadow-lg);
+  animation: conceptSlideUp 0.2s ease-out;
+}
+
+@media (min-width: 720px) {
+  .concept-dialog {
+    border-radius: var(--radius-lg);
+    padding: 24px 26px;
+  }
+}
+
+@keyframes conceptSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.concept-topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.concept-chip {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.77rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.concept-chip.active {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--text-inverse);
+}
+
+.concept-section-box {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  margin-bottom: 12px;
+}
+
+.concept-section-box h4 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.concept-section-box p,
+.concept-section-box ul {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.68;
+  color: var(--text-secondary);
+}
+
+.concept-section-box ul {
+  padding-left: 18px;
+}
+
+.concept-section-box li {
+  margin-bottom: 5px;
+}
+
+

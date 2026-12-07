@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>台股獲利王 v3.1｜雲端零個資視覺雷達＆本機決策入口</title>
-  <meta name="description" content="台股獲利最大化個人入口：整合大盤120日均線量能圖、盈虧雙向瀑布圖、估值四象限氣泡圖、ETF穿透雙圓環與本機 localStorage 零個資隱私分離架構。" />
+  <title>台股獲利王 v3.2｜白話原理導讀＋視覺圖表雷達</title>
+  <meta name="description" content="台股獲利最大化個人入口：內建白話投資原理小教室、大盤120日均線量能圖、盈虧雙向瀑布圖、估值四象限氣泡圖、ETF穿透雙圓環與本機 localStorage 零個資隱私分離架構。" />
   <meta name="theme-color" content="#0A101D" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -27,7 +27,7 @@
       <div class="brand-group">
         <img src="./assets/icon-192.png" alt="台股獲利王圖示" class="brand-logo" width="34" height="34" />
         <div class="brand-titles">
-          <h1>台股獲利王 <span class="badge badge-brand">v3.1 視覺圖表版</span></h1>
+          <h1>台股獲利王 <span class="badge badge-brand">v3.2 白話導讀版</span></h1>
           <div class="brand-sub">
             <span id="headerDataTime">載入公開市場雷達中...</span>
           </div>
@@ -43,6 +43,9 @@
       </nav>
 
       <div class="header-actions">
+        <button type="button" class="btn" id="openGlossaryBtn" data-concept="ma_bias" title="開啟白話投資原理小百科">
+          📚 原理百科
+        </button>
         <button type="button" class="btn" id="pwaInstallBtn" hidden title="加入主畫面 App">
           ＋主畫面
         </button>
@@ -61,21 +64,26 @@
     <!-- 雲端零個資狀態列 -->
     <section class="privacy-banner locked" id="privacyBanner" aria-live="polite">
       <div class="privacy-banner-text" id="privacyBannerText">
-        <span>🛡️ <strong>雲端零個資公開模式</strong>：公開倉庫不含任何個人股數、成本或現金。貼上本機匯入碼即可在瀏覽器解鎖專屬視覺圖表。</span>
+        <span>🛡️ <strong>雲端零個資公開模式</strong>：公開倉庫不含任何個人股數、成本或現金。遇到不懂的指標隨時點擊「📖 看懂原理」即可閱讀白話解說！</span>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn" data-concept="privacy_arch">📖 為什麼這網站這麼安全？</button>
         <button type="button" class="btn btn-primary" id="bannerImportBtn">貼上本機匯入碼</button>
       </div>
     </section>
 
     <!-- ================================================================
-         分頁 1：晨報 ＆ 行動（含大盤溫度儀表＋120日均線量能互動圖＋資金配置圓環）
+         分頁 1：晨報 ＆ 行動
          ================================================================ -->
     <section class="tab-panel active" id="panel-morning" role="tabpanel">
       <article class="card hero-verdict-card" id="morningHeroCard">
         <div class="verdict-top-row">
           <div>
-            <span class="badge badge-brand" id="taiexDateBadge">TAIEX 加權指數水位雷達</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="badge badge-brand" id="taiexDateBadge">TAIEX 加權指數水位雷達</span>
+              <button type="button" class="help-pill" data-concept="ma_bias">📖 看懂季線/年線與乖離率</button>
+              <button type="button" class="help-pill" data-concept="market_chips">📖 看懂量能・法人・融資</button>
+            </div>
             <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-top:6px;">
               <span class="taiex-headline-num" id="taiexCloseVal">--</span>
               <span class="num" style="font-size:1.05rem; font-weight:700;" id="taiexChangeVal">--</span>
@@ -93,44 +101,51 @@
           正在同步證交所與 FinMind 最新收盤水位與三大法人籌碼結論...
         </div>
 
-        <!-- 新增：大盤近半年走勢×季線/年線＆量能熱度圖 ＋ 多空溫度計儀表盤 -->
-        <div class="grid-2" style="margin-bottom:16px; grid-template-columns: 1fr;">
-          <div id="morningVisualTopGrid" style="display:grid; grid-template-columns: 1fr; gap:14px;">
-            <div class="chart-panel" id="taiexHistoryChartPanel">
-              <div class="chart-panel-title">
-                <span>📈 TAIEX 近半年走勢 × 季線(MA60) / 年線(MA240) ＆ 量能熱度互動圖</span>
-                <span class="badge badge-brand">滑動檢視每日乖離</span>
-              </div>
-              <div class="chart-legend">
-                <span class="legend-item"><span class="legend-line" style="background:var(--brand-primary);"></span>加權收盤</span>
-                <span class="legend-item"><span class="legend-line" style="background:#f59e0b;"></span>季線 MA60</span>
-                <span class="legend-item"><span class="legend-line" style="background:#10b981;"></span>年線 MA240</span>
-                <span class="legend-item"><span class="legend-dot" style="background:rgba(56,189,248,0.5);"></span>成交金額(億)</span>
-              </div>
-              <div class="chart-live-readout" id="taiexHoverReadout">移動滑鼠或手指滑過圖表可檢視當日指數、季線/年線位置與量能</div>
-              <div class="interactive-svg-wrap" id="taiexHistorySvgWrap"></div>
+        <details class="guide-accordion">
+          <summary>💡 不太懂下面這張「大盤均線與量能圖」怎麼看？點此看 30 秒白話教學</summary>
+          <div class="guide-accordion-body">
+            <p>把大盤指數想像成<strong>「溜狗的人」</strong>，均線就是<strong>「牽繩」</strong>：</p>
+            <p>1. <strong>橘線（季線 MA60，過去約 3 個月大家買進的平均成本）</strong>：藍線在橘線上方代表近一季買的人都賺錢，趨勢偏強；<strong>藍線跌破橘線（負乖離）</strong>代表近一季追高的人套牢了，反彈到橘線附近容易遇到解套賣壓。</p>
+            <p>2. <strong>綠虛線（年線 MA240，過去 1 年的平均成本，俗稱牛熊分界線）</strong>：只要藍線還在綠線上方，長線多頭就沒壞；但若漲太遠（正乖離超過 +15%～20%），狗跑太遠終究會被繩子拉回來！</p>
+            <p>3. <strong>下方柱子（成交金額）</strong>：高檔突然冒出橘黃色超高柱子叫<strong>「爆量」</strong>，代表高檔有人大量換手倒貨，千萬別在爆量那天衝進去追高！</p>
+          </div>
+        </details>
+
+        <div style="margin-bottom:16px;">
+          <div class="chart-panel" id="taiexHistoryChartPanel">
+            <div class="chart-panel-title">
+              <span>📈 TAIEX 近半年走勢 × 季線(MA60) / 年線(MA240) ＆ 量能熱度互動圖</span>
+              <span class="badge badge-brand">滑動檢視每日乖離</span>
             </div>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-line" style="background:var(--brand-primary);"></span>加權收盤</span>
+              <span class="legend-item"><span class="legend-line" style="background:#f59e0b;"></span>季線 MA60</span>
+              <span class="legend-item"><span class="legend-line" style="background:#10b981;"></span>年線 MA240</span>
+              <span class="legend-item"><span class="legend-dot" style="background:rgba(56,189,248,0.5);"></span>成交金額(億)</span>
+            </div>
+            <div class="chart-live-readout" id="taiexHoverReadout">移動滑鼠或手指滑過圖表可檢視當日指數、季線/年線位置與量能</div>
+            <div class="interactive-svg-wrap" id="taiexHistorySvgWrap"></div>
           </div>
         </div>
 
         <div class="grid-4" id="taiexMetricsGrid">
           <div class="stat-tile">
-            <div class="stat-tile-label">季線 MA60 / 年線 MA240 乖離</div>
+            <div class="stat-tile-label">季線 MA60 / 年線 MA240 乖離 <button type="button" class="th-help" data-concept="ma_bias" title="看懂乖離率">?</button></div>
             <div class="stat-tile-val" id="tileMaBias">-- / --</div>
             <div class="stat-tile-note" id="tileMaNote">載入均線結構中</div>
           </div>
           <div class="stat-tile">
-            <div class="stat-tile-label">大盤成交量熱度</div>
+            <div class="stat-tile-label">大盤成交量熱度 <button type="button" class="th-help" data-concept="market_chips" title="看懂量能比">?</button></div>
             <div class="stat-tile-val" id="tileVolumeHeat">-- 億</div>
             <div class="stat-tile-note" id="tileVolumeNote">對比 20 日均量</div>
           </div>
           <div class="stat-tile">
-            <div class="stat-tile-label">近 5 日三大法人合計</div>
+            <div class="stat-tile-label">近 5 日三大法人合計 <button type="button" class="th-help" data-concept="market_chips" title="看懂三大法人">?</button></div>
             <div class="stat-tile-val" id="tileInst5d">-- 億</div>
             <div class="stat-tile-note" id="tileInstNote">外資 / 投信動向</div>
           </div>
           <div class="stat-tile">
-            <div class="stat-tile-label">大盤融資餘額水位</div>
+            <div class="stat-tile-label">大盤融資餘額水位 <button type="button" class="th-help" data-concept="market_chips" title="看懂融資餘額">?</button></div>
             <div class="stat-tile-val" id="tileMargin">-- 億</div>
             <div class="stat-tile-note" id="tileMarginNote">近 5 日 / 20 日增減</div>
           </div>
@@ -143,9 +158,12 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">💧 真實資金水位圖 ＆ 分批減碼行動表</h2>
-              <p class="card-subtitle">打勾掛單即時驅動「水位甜甜圈＆安全線對比圖」動態變化（狀態存於本機）</p>
+              <p class="card-subtitle">打勾掛單即時驅動「水位速度錶＆圓環」動態變化</p>
             </div>
-            <button type="button" class="btn" id="resetChecklistBtn" hidden>重設勾選</button>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="help-pill" data-concept="position_sizing">📖 為什麼要控水位＆分批減碼？</button>
+              <button type="button" class="btn" id="resetChecklistBtn" hidden>重設勾選</button>
+            </div>
           </div>
           <div id="waterVisualGaugeWrap" style="margin-bottom:14px;"></div>
           <div id="waterAndChecklistContainer"></div>
@@ -158,7 +176,10 @@
               <h2 class="card-title">🚨 證交所內部人賣股＆設質防雷快報</h2>
               <p class="card-subtitle">即時串接 t187ap12_L 大股東申報轉讓與 t187ap11_L 董監設質比例</p>
             </div>
-            <span class="badge badge-danger" id="insiderCountBadge">公開監控中</span>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <button type="button" class="help-pill" data-concept="insider_pledge">📖 看懂申報賣股＆質押斷頭</button>
+              <span class="badge badge-danger" id="insiderCountBadge">公開監控中</span>
+            </div>
           </div>
           <div id="morningInsiderContainer"></div>
         </article>
@@ -169,27 +190,38 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">⏳ 關鍵紀律事件倒數進度窗</h2>
-            <p class="card-subtitle">視覺化掌握月營收揭露節奏、核心除息日與台股 55 個月長波段景氣進度條</p>
+            <p class="card-subtitle">掌握月營收揭露節奏、核心除息日與台股 55 個月長波段景氣進度條</p>
           </div>
+          <button type="button" class="help-pill" data-concept="cycle_55m">📖 什麼是「第 55 個月觀察窗」與 10 號營收日？</button>
         </div>
         <div class="grid-3" id="countdownContainer"></div>
       </article>
     </section>
 
     <!-- ================================================================
-         分頁 2：獲利王（盈虧雙向瀑布圖 ＋ 三大部位對比柱圖 ＋ 估值四象限氣泡圖 ＋ 6-2-2 模擬圖）
+         分頁 2：獲利王
          ================================================================ -->
     <section class="tab-panel" id="panel-profit" role="tabpanel">
       <article class="card">
         <div class="card-header">
           <div>
             <h2 class="card-title">🪞 真實帳單績效照妖鏡：視覺化盈虧功臣與失血點</h2>
-            <p class="card-subtitle">一眼感受「成長核心 vs 收息防禦底座 vs 聽消息波段股」誰在創造複利、誰在拖累報酬</p>
+            <p class="card-subtitle">拆解「成長核心 vs 收息防禦底座 vs 聽消息波段股」，找出真正幫你賺錢的引擎</p>
           </div>
-          <div id="portfolioTotalSummaryBadge"></div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="help-pill" data-concept="three_buckets">📖 為什麼要分這三大部位？</button>
+            <div id="portfolioTotalSummaryBadge"></div>
+          </div>
         </div>
 
-        <!-- 新增：三大部位成本vs市值對比柱狀圖 ＋ 個股正負雙向盈虧貢獻橫條瀑布圖 -->
+        <details class="guide-accordion">
+          <summary>💡 為什麼需要「帳單照妖鏡」？多數人投資賺不到大錢的盲點在哪？</summary>
+          <div class="guide-accordion-body">
+            <p>很多投資人感覺自己「有買 0050 跟台積電、也有賺錢」，為什麼總資產還是漲很慢？因為<strong>沒有把帳單拆開算總帳</strong>！</p>
+            <p>當把持股拆成三堆後往往會驚覺：<strong>「成長核心」與「收息底座」默默幫你賺了上百萬</strong>，但憑感覺追高或聽消息重倉的<strong>「單一景氣循環波段股（如記憶體、面板、鋼鐵、網通）」卻一口氣倒賠幾十萬</strong>，把辛苦累積的複利吃掉一大半！右邊的「正負雙向橫條圖」就是幫你一眼抓出誰在貢獻、誰在失血。</p>
+          </div>
+        </details>
+
         <div class="grid-2" id="profitVisualChartsRow" style="margin-bottom:16px;">
           <div class="chart-panel" id="bucketGroupedChartPanel"></div>
           <div class="chart-panel" id="pnlWaterfallChartPanel"></div>
@@ -198,15 +230,29 @@
         <div id="billMirrorContainer"></div>
       </article>
 
-      <!-- 新增：五年 PE 估值位階 × 季線乖離 四象限氣泡雷達圖 -->
+      <!-- 五年 PE 估值位階 × 季線乖離 四象限氣泡雷達圖 -->
       <article class="card">
         <div class="card-header">
           <div>
             <h2 class="card-title">🎯 五年 PE 估值百分位 × 季線乖離「四象限強弱氣泡圖」</h2>
-            <p class="card-subtitle">X 軸：5 年歷史本益比位階（左便宜 ➔ 右昂貴）｜Y 軸：季線 MA60 乖離率（上強勢 ➔ 下破線）｜氣泡大小：市值權重</p>
+            <p class="card-subtitle">X 軸：5 年歷史本益比位階（左便宜 ➔ 右昂貴）｜Y 軸：季線乖離率（上強勢 ➔ 下破線）｜氣泡大小：市值權重</p>
           </div>
-          <span class="badge badge-brand" id="quadrantModeBadge">市場代表龍頭象限</span>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="help-pill" data-concept="pe_pb_mdd_rsi">📖 看懂 PE/PB 位階・MDD・RSI</button>
+            <span class="badge badge-brand" id="quadrantModeBadge">市場代表龍頭象限</span>
+          </div>
         </div>
+
+        <details class="guide-accordion">
+          <summary>💡 這張「四象限氣泡圖」四個角落各代表什麼意思？點此看白話口訣</summary>
+          <div class="guide-accordion-body">
+            <p>• <strong>🔥 左上角（便宜＋強勢）</strong>：股價相較過去 5 年不算貴，而且股價已經站上季線轉強——這是最甜美的黃金核心區！</p>
+            <p>• <strong>🚀 右上角（偏貴＋強勢）</strong>：市場正在熱捧的大飆股或主流股，已經買在車上的可以「順勢續抱」，但空手者不宜一次重倉追高。</p>
+            <p>• <strong>💎 左下角（便宜＋破線整理）</strong>：本益比雖低，但股價還在季線水下挨打。注意：<strong>景氣循環股（如記憶體、航運、鋼鐵）在獲利最高峰時本益比看起來最便宜，反而最容易掉進價值陷阱！</strong>必須等站回季線再說。</p>
+            <p>• <strong>⚠️ 右下角（昂貴＋破線轉弱）</strong>：估值貴、股價又跌破季線走空，是優先「汰弱換強」的對象！</p>
+          </div>
+        </details>
+
         <div class="chart-panel">
           <div class="interactive-svg-wrap" id="valuationQuadrantSvgWrap"></div>
         </div>
@@ -217,8 +263,9 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">📋 本機持股 × FinMind 五年估值位階＆均線籌碼總表</h2>
-            <p class="card-subtitle">整合收盤現價、帳面損益、5年 PE/PB 百分位、季線/年線乖離、1Y MDD、RSI14 與 20 日外資/投信買賣超</p>
+            <p class="card-subtitle">點擊表格欄位旁的「?」即可查看該指標的白話意義與判讀標準</p>
           </div>
+          <button type="button" class="help-pill" data-concept="pe_pb_mdd_rsi">📖 表格指標白話說明</button>
         </div>
         <div class="table-scroll" id="holdingsFullTableWrap"></div>
       </article>
@@ -230,7 +277,7 @@
             <h2 class="card-title">🚀 6-2-2 獲利最大化 5 年資產複利互動模擬器</h2>
             <p class="card-subtitle">拉動滑桿即時感受「6-2-2 紀律獲利王配置」與「重倉波段拖累組」五年財富開口差距</p>
           </div>
-          <span class="badge badge-brand">即時曲線推演</span>
+          <button type="button" class="help-pill" data-concept="rule_622">📖 什麼是「6-2-2 黃金配置法則」？</button>
         </div>
 
         <div class="grid-2">
@@ -293,7 +340,7 @@
     </section>
 
     <!-- ================================================================
-         分頁 3：邊際雷達（雙軌營收爆發橫條圖 ＋ 加速×營益率散佈圖 ＋ 防雷視覺表）
+         分頁 3：邊際雷達
          ================================================================ -->
     <section class="tab-panel" id="panel-radar" role="tabpanel">
       <article class="card">
@@ -302,10 +349,21 @@
             <h2 class="card-title">⚡ 全市場「單月 YoY 大幅超越累計 YoY」邊際加速精銳股榜</h2>
             <p class="card-subtitle" id="radarScanSubtitle">掃描上市櫃 1,900+ 檔月營收與 Q3 財報，自動排除建材營造與一次性交屋入帳假象</p>
           </div>
-          <span class="badge badge-safe" id="radarQualifiedBadge">-- 檔精銳入選</span>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="help-pill" data-concept="marginal_accel">📖 什麼是「邊際加速」？為何排除營建股？</button>
+            <span class="badge badge-safe" id="radarQualifiedBadge">-- 檔精銳入選</span>
+          </div>
         </div>
 
-        <!-- 新增：邊際加速雙軌對比長條圖 ＋ 加速斜率 × Q3 營益率 散佈氣泡圖 -->
+        <details class="guide-accordion">
+          <summary>💡 為什麼法人抓飆股最愛看「單月 YoY 超越累計 YoY」？點此看白話比喻</summary>
+          <div class="guide-accordion-body">
+            <p>想像一位學生<strong>前 9 次考試平均進步 10%（這叫「累計 YoY」）</strong>，結果<strong>最新這個月突然進步 60%（這叫「單月 YoY」）</strong>！兩者相減多出來的 <strong>+50 pt 就是「邊際加速差」</strong>。</p>
+            <p>• <strong>為什麼重要？</strong>代表這家公司剛接到新大單、新產能開出或產品漲價，營運正在「踩油門加速」，通常股價主升段就從這裡開始！</p>
+            <p>• <strong>為什麼要排除營建股？</strong>建商蓋房子 3 年沒營收，交屋那個月營收突然暴增 1,000%，下個月又歸零——那是「一次性入帳假象」，不是訂單持續成長！所以系統自動幫您把營建交屋股過濾掉，並要求 <strong>Q3 EPS > 0 且本業營益率 > 3%</strong>，確保挑出真本事的好公司。</p>
+          </div>
+        </details>
+
         <div class="grid-2" style="margin-bottom:16px;">
           <div class="chart-panel" id="marginalDualBarPanel"></div>
           <div class="chart-panel" id="marginalScatterPanel"></div>
@@ -334,6 +392,7 @@
               <h2 class="card-title">📢 證交所大股東 / 董事申報轉讓警報 (t187ap12_L)</h2>
               <p class="card-subtitle">區分「一般交易直接賣壓」與「信託/贈與」，避開大股東逢高倒貨股</p>
             </div>
+            <button type="button" class="help-pill" data-concept="insider_pledge">📖 申報轉讓怎麼看？</button>
           </div>
           <div class="table-scroll" id="insiderTransferTableWrap"></div>
         </article>
@@ -344,6 +403,7 @@
               <h2 class="card-title">💣 全市場董監高設質比例防雷圖表 (t187ap11_L)</h2>
               <p class="card-subtitle">紅條標示全體董監質押逼近 80%~95% 極端警戒區，崩盤時易引發斷頭賣壓</p>
             </div>
+            <button type="button" class="help-pill" data-concept="insider_pledge">📖 什麼是董監設質斷頭？</button>
           </div>
           <div id="highPledgeVisualBars" style="margin-bottom:12px;"></div>
           <div class="table-scroll" id="highPledgeTableWrap"></div>
@@ -352,21 +412,32 @@
     </section>
 
     <!-- ================================================================
-         分頁 4：穿透 X 光（表面 vs 穿透並排雙甜甜圈圖 ＋ 四大 ETF 100% 堆疊結構圖）
+         分頁 4：穿透 X 光
          ================================================================ -->
     <section class="tab-panel" id="panel-xray" role="tabpanel">
       <article class="card">
         <div class="card-header">
           <div>
             <h2 class="card-title">🔬 資產穿透 X 光：表面帳單 vs 穿透後真實曝險雙環對決</h2>
-            <p class="card-subtitle">拆解 0050 / 0056 / 00919 / 00981A 底層持股，一眼看穿隱藏在 ETF 黑盒裡的台積電與 AI 半導體比重</p>
+            <p class="card-subtitle">拆解 0050 / 0056 / 00919 / 00981A 底層持股，還原隱藏在 ETF 黑盒裡的真實比重</p>
           </div>
-          <div class="segmented-switch" role="group" aria-label="切換穿透視角">
-            <button type="button" class="seg-btn" id="xraySurfaceBtn" data-mode="surface">表面帳單占比</button>
-            <button type="button" class="seg-btn active" id="xrayPenetratedBtn" data-mode="penetrated">穿透後真實曝險</button>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="help-pill" data-concept="etf_xray">📖 什麼是「ETF 穿透曝險」？</button>
+            <div class="segmented-switch" role="group" aria-label="切換穿透視角">
+              <button type="button" class="seg-btn" id="xraySurfaceBtn" data-mode="surface">表面帳單占比</button>
+              <button type="button" class="seg-btn active" id="xrayPenetratedBtn" data-mode="penetrated">穿透後真實曝險</button>
+            </div>
           </div>
         </div>
-        <!-- 並排雙圓環甜甜圈圖 ＋ 長條明細 -->
+
+        <details class="guide-accordion">
+          <summary>💡 為什麼買了多檔 ETF 還需要照「穿透 X 光」？點此看生活化比喻</summary>
+          <div class="guide-accordion-body">
+            <p>買 ETF 就像買<strong>「綜合水果禮盒」</strong>。你在券商 App 帳單上看到自己只有買一點點「單顆蘋果（2330 台積電現股，例如只占 3%）」，覺得自己台積電買很少；但打開你買的<strong>「0050 禮盒」一看，裡面竟然有將近 58% 全都是蘋果！</strong></p>
+            <p>透過下方左右兩個圓環對比，左邊是你帳單表面看到的樣子，右邊則是把所有禮盒拆開重算後的<strong>真實水果總量</strong>。當你發現自己穿透後其實已經有 <strong>70% 以上資金壓在半導體與電子股</strong>時，就會明白為什麼「千萬不要再額外重倉單一弱勢電子股（如記憶體或網通）」，否則科技業一逆風就會雙重受傷！</p>
+          </div>
+        </details>
+
         <div id="xrayDualDonutContainer" style="margin-bottom:18px;"></div>
         <div id="xrayComparisonContainer"></div>
       </article>
@@ -377,6 +448,7 @@
             <h2 class="card-title">🧬 四大台股 ETF 底層含金量 100% 堆疊結構圖 ＆ 前八大成分股</h2>
             <p class="card-subtitle">視覺化對比 0050、0056、00919、00981A 之「台積電」、「其他 AI 電子」、「金融」、「傳產航運」結構</p>
           </div>
+          <button type="button" class="help-pill" data-concept="etf_types">📖 市值型 vs 高股息 vs 主動型 ETF 差在哪？</button>
         </div>
         <div class="chart-panel" id="etfStackedChartPanel" style="margin-bottom:16px;"></div>
         <div class="grid-2" id="etfAnatomyGrid"></div>
@@ -384,16 +456,19 @@
     </section>
 
     <!-- ================================================================
-         分頁 5：股息複利（1~12 月領息柱狀圖＋月曆 ＋ 十年複利剪刀差面積圖）
+         分頁 5：股息複利
          ================================================================ -->
     <section class="tab-panel" id="panel-dividend" role="tabpanel">
       <article class="card">
         <div class="card-header">
           <div>
             <h2 class="card-title">🗓️ 全年 1～12 月預估領息「月度現金流柱狀圖 ＆ 領息月曆」</h2>
-            <p class="card-subtitle">高低起伏柱狀圖直觀感受除權息旺季高峰與季配息填補效果，虛線標示月均被動收入基準</p>
+            <p class="card-subtitle">高低起伏柱狀圖直觀感受除權息旺季高峰與季配息填補效果</p>
           </div>
-          <div id="dividendAnnualBadge"></div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="help-pill" data-concept="yield_cost">📖 成本殖利率 vs 現價殖利率差在哪？</button>
+            <div id="dividendAnnualBadge"></div>
+          </div>
         </div>
         <div id="dividendSummaryRow" style="margin-bottom:16px;"></div>
         <div class="chart-panel" id="dividendBarChartPanel" style="margin-bottom:16px;"></div>
@@ -404,9 +479,19 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">❄️「股息領現花掉 vs 100% 自動回買 0050」10 年複利剪刀差試算圖</h2>
-            <p class="card-subtitle">拉動滑桿即時觀察陰影開口：感受現金股息再投入市值成長引擎在 10 年維度拉開的財富分水嶺</p>
+            <p class="card-subtitle">拉動滑桿即時觀察陰影開口：感受現金股息再投入市值成長引擎拉開的財富分水嶺</p>
           </div>
+          <button type="button" class="help-pill" data-concept="drip_compound">📖 為什麼「高息股領息回買 0050」威力這麼大？</button>
         </div>
+
+        <details class="guide-accordion">
+          <summary>💡 領到現金股息到底該花掉、買回原高息股，還是回買 0050？點此看關鍵原理</summary>
+          <div class="guide-accordion-body">
+            <p>愛因斯坦說複利是世界第八大奇蹟，但<strong>複利有一個前提：「利息不能領出來花掉，必須滾回去買會長大的資產」！</strong></p>
+            <p>• 如果每年把 20 幾萬股息領出來花掉（下圖灰虛線），10 年後你的本金幾乎只跟通膨差不多。</p>
+            <p>• 如果把「收息底座（0056/00919/電信金融美債）」每年穩定吐出來的現金，<strong>100% 紀律買進長線成長最快的 `0050`（下圖藍實線）</strong>，等於讓防禦資產源源不絕幫你免費加碼台股前 50 強龍頭！時間拉長到第 6～10 年，兩條線中間的藍色面積（多賺的複利）會像滾雪球一樣越拉越開！</p>
+          </div>
+        </details>
 
         <div class="grid-2">
           <div>
@@ -478,6 +563,29 @@
       <span>股息複利</span>
     </button>
   </nav>
+
+  <!-- 白話投資原理小教室視窗（手機底部抽屜 / 電腦置中閱讀卡） -->
+  <div class="concept-modal-backdrop" id="conceptModal" role="dialog" aria-modal="true" aria-labelledby="conceptModalTitle">
+    <div class="concept-dialog">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <span class="badge badge-brand" id="conceptCategoryBadge">白話投資原理小教室</span>
+          <h2 id="conceptModalTitle" style="margin:5px 0 0; font-size:1.16rem;">指標與策略原理說明</h2>
+        </div>
+        <button type="button" class="btn btn-icon" id="closeConceptModalBtn" aria-label="關閉原理說明">✕</button>
+      </div>
+
+      <!-- 主題快速切換籤：點開任何一個都能順便逛其他概念 -->
+      <div class="concept-topic-chips" id="conceptTopicChips"></div>
+
+      <!-- 結構化白話內容區 -->
+      <div id="conceptModalBody"></div>
+
+      <div style="text-align:right; margin-top:12px;">
+        <button type="button" class="btn btn-primary" id="doneConceptBtn">讀懂了，返回看盤</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 本機 localStorage 匯入 / 備份 / 清除 隱私保險箱視窗 -->
   <div class="modal-backdrop" id="vaultModal" role="dialog" aria-modal="true" aria-labelledby="vaultModalTitle">
