@@ -1589,3 +1589,42 @@ details.guide-accordion[open] summary::after {
 }
 .morning-brief dt { font-weight: 700; }
 .morning-brief dd { margin: 0; }
+
+/* 分頁導讀與對照圖 */
+.reading-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(230px, 1fr);
+  gap: clamp(20px, 4vw, 64px);
+  align-items: center;
+  padding: clamp(22px, 4vw, 44px);
+  margin-bottom: 20px;
+  border-radius: var(--radius-lg);
+  background: #153c44;
+  color: #fff;
+}
+.reading-head h2 { margin: 0; font-size: clamp(1.45rem, 3vw, 2.35rem); letter-spacing: -.035em; line-height: 1.28; text-wrap: balance; }
+.reading-head p { margin: 12px 0 0; color: #d2e8e3; }
+.reading-figure { min-width: 0; padding: 15px 20px; border-inline-start: 2px solid #79cbb8; background: #204b50; border-radius: 0 10px 10px 0; }
+.reading-figure strong, .reading-figure small { display: block; }
+.reading-figure small { color: #d2e8e3; font-size: .85rem; }
+.read-trend { display: block; width: 100%; height: 48px; color: #90e5c8; }
+.read-bar { display: flex; height: 12px; gap: 3px; margin: 12px 0 8px; overflow: hidden; border-radius: 4px; }
+.read-bar i { background: #92e3c8; }
+.read-bar i:nth-child(2) { background: #ebc480; }
+.read-bar i:nth-child(3) { background: #628485; }
+.read-equation { margin: 6px 0; font-size: 1.16rem; font-variant-numeric: tabular-nums; color: #a9efd8; }
+.card-title { text-wrap: balance; }
+.morning-brief { background: var(--bg-surface-elevated); border-radius: 12px; padding: 16px; }
+.morning-brief dt { color: var(--brand-primary); }
+@media (max-width: 700px) {
+  .reading-head { grid-template-columns: 1fr; gap: 14px; padding: 19px; }
+  .reading-head p { margin-top: 7px; }
+  .reading-figure { padding: 10px 14px; }
+  .morning-brief { gap: .7rem; font-size: .92rem; }
+  .card-header { flex-wrap: wrap; }
+  .grid-2 > *, .grid-4 > *, .card { min-width: 0; }
+}
+@media (max-width: 700px) {
+  .card .badge { max-width: 100%; white-space: normal; }
+  .bucket-card { min-width: 0; overflow-x: auto; }
+}

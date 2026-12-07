@@ -521,6 +521,18 @@
         return `${bias > 0 ? '高於' : '低於'}近 ${days} 日均線 ${fmtNum(Math.abs(bias), 1)}%`;
       };
       $('morningFacts').textContent = `加權指數收 ${fmtNum(tr.close)} 點，${describeAverage(60, tr.ma60, tr.bias_ma60)}，${describeAverage(240, tr.ma240, tr.bias_ma240)}。`;
+      const recent = (tr.history_120d || []).slice(-20).filter(row => Number.isFinite(row[1]));
+      if (recent.length > 1) {
+        const closes = recent.map(row => row[1]);
+        const low = Math.min(...closes);
+        const range = Math.max(...closes) - low;
+        const points = closes.map((v, i) => `${i * 200 / (closes.length - 1)},${range ? 38 - 32 * (v - low) / range : 22}`).join(' ');
+        $('briefTrend').innerHTML = `<strong>近 ${recent.length} 個交易日收盤走勢</strong>
+          <svg class="read-trend" viewBox="0 0 200 44" aria-hidden="true"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+          <small>從 ${fmtNum(closes[0])} 點到 ${fmtNum(closes[closes.length - 1])} 點</small>`;
+      } else {
+        $('briefTrend').textContent = '近期收盤資料不足';
+      }
       $('taiexSuggestedPct').textContent = `${tr.suggested_equity_pct}%`;
       const changes = tr.equity_adjustments;
       if (Array.isArray(changes)) {
@@ -1010,15 +1022,15 @@
         <line x1="${padL}" y1="${midY}" x2="${w - padR}" y2="${midY}" stroke="var(--border-strong)" stroke-width="1.4" />
 
         <!-- 四象限文字標籤 -->
-        <text x="${padL + 10}" y="${padT + 16}" fill="var(--tw-up)" font-size="11" font-weight="700">🔥 左上：估值合理＋站上季線（黃金核心區）</text>
-        <text x="${w - padR - 10}" y="${padT + 16}" text-anchor="end" fill="#f59e0b" font-size="11" font-weight="700">🚀 右上：強勢動能區（順勢續抱勿追高）</text>
-        <text x="${padL + 10}" y="${h - padB - 10}" fill="var(--brand-primary)" font-size="11" font-weight="700">💎 左下：歷史低位階整理區（等待站回均線）</text>
-        <text x="${w - padR - 10}" y="${h - padB - 10}" text-anchor="end" fill="var(--tw-down)" font-size="11" font-weight="700">⚠️ 右下：估值偏高＋跌破季線（優先汰弱區）</text>
+        <text x="${padL + 10}" y="${padT + 16}" fill="var(--tw-up)" font-size="11" font-weight="700">本益比偏低 · 季線上方</text>
+        <text x="${w - padR - 10}" y="${padT + 16}" text-anchor="end" fill="#f59e0b" font-size="11" font-weight="700">本益比偏高 · 季線上方</text>
+        <text x="${padL + 10}" y="${h - padB - 10}" fill="var(--brand-primary)" font-size="11" font-weight="700">本益比偏低 · 季線下方</text>
+        <text x="${w - padR - 10}" y="${h - padB - 10}" text-anchor="end" fill="var(--tw-down)" font-size="11" font-weight="700">本益比偏高 · 季線下方</text>
 
         <!-- 座標刻度 -->
-        <text x="${padL}" y="${h - 12}" fill="var(--text-muted)" font-size="10.5">PE 0% (極便宜)</text>
+        <text x="${padL}" y="${h - 12}" fill="var(--text-muted)" font-size="10.5">歷史低位</text>
         <text x="${midX}" y="${h - 12}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">5年位階 50%</text>
-        <text x="${w - padR}" y="${h - 12}" text-anchor="end" fill="var(--text-muted)" font-size="10.5">PE 100% (極昂貴)</text>
+        <text x="${w - padR}" y="${h - 12}" text-anchor="end" fill="var(--text-muted)" font-size="10.5">歷史高位</text>
         <text x="${padL - 6}" y="${padT + 10}" text-anchor="end" fill="var(--text-muted)" font-size="10">+25%</text>
         <text x="${padL - 6}" y="${midY + 4}" text-anchor="end" fill="var(--text-primary)" font-size="10" font-weight="700">季線 0%</text>
         <text x="${padL - 6}" y="${h - padB}" text-anchor="end" fill="var(--text-muted)" font-size="10">-25%</text>
@@ -1274,7 +1286,7 @@
         <div class="stat-tile-note">組合加權年化約 ${fmtNum(blend622 * 100, 2)}%</div>
       </div>
       <div class="stat-tile">
-        <div class="stat-tile-label">5 年多創造超額財富開口</div>
+        <div class="stat-tile-label">五年後的資產差額</div>
         <div class="stat-tile-val" style="color:var(--brand-primary);">${fmtSigned(diffWan, 1, ' 萬')}</div>
         <div class="stat-tile-note">對照未汰弱組合終值 ${fmtNum(endDrag, 1)} 萬</div>
       </div>
@@ -1379,7 +1391,7 @@
     const leaders = state.market?.marginal_leaders || [];
     $('radarScanSubtitle').textContent =
       `已掃描全市場 ${fmtNum(stats.total_revenue_companies || 1989)} 檔月營收 (${stats.latest_rev_ym || '最新月'}) 與 ${fmtNum(stats.total_income_companies || 1988)} 檔財報｜自動排除 ${fmtNum(stats.excluded_construction_count || 0)} 檔建材營造與一次性交屋假象`;
-    $('radarQualifiedBadge').textContent = `全市場 ${fmtNum(stats.qualified_accel_count || leaders.length)} 檔合格・精選前 ${leaders.length} 強`;
+    $('radarQualifiedBadge').textContent = `全市場 ${fmtNum(stats.qualified_accel_count || leaders.length)} 檔合格・列出 ${leaders.length} 檔`;
 
     const q = ($('radarSearchInput').value || '').trim().toLowerCase();
     const ind = $('radarIndustrySelect').value;
@@ -1398,16 +1410,22 @@
       })
       .sort((a, b) => (Number(b[sortKey]) || 0) - (Number(a[sortKey]) || 0));
 
+    const first = filtered[0];
+    $('radarExample').innerHTML = first
+      ? `<strong>${escapeHtml(first.name)} · ${escapeHtml(first.rev_ym)} 營收</strong>
+         <div class="read-equation"><span>${fmtNum(first.monthly_yoy, 1)}%</span> − <span>${fmtNum(first.cum_yoy, 1)}%</span></div>
+         <small>單月年增率減去累計年增率，相差 ${fmtNum(first.accel_gap, 1)} 個百分點。</small>`
+      : '目前篩選條件沒有符合的公司';
     // 圖表 3A：前 8 強「累計 YoY vs 最新單月 YoY」雙軌爆發對比圖
     const top8 = filtered.slice(0, 8);
     const maxYoy = Math.max(50, ...top8.map((r) => Math.max(r.monthly_yoy || 0, r.cum_yoy || 0)));
     $('marginalDualBarPanel').innerHTML = `
       <div class="chart-panel-title">
-        <span>🔥 前 8 強「最新單月 YoY vs 累計 YoY」雙軌加速圖</span>
+        <span>目前排序前 8 檔的營收增幅</span>
       </div>
       <div class="chart-legend">
-        <span class="legend-item"><span class="legend-dot" style="background:var(--tw-up);"></span>最新單月營收 YoY (衝刺斜率)</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#64748b;"></span>前月累計 YoY (原基準)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--tw-up);"></span>單月年增率</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#64748b;"></span>截至當月累計年增率</span>
       </div>
       <div>
         ${top8.map((r) => {
@@ -1447,7 +1465,7 @@
       const cx = sxOf(r.accel_gap).toFixed(1);
       const cy = syOf(r.op_margin).toFixed(1);
       const rad = Math.max(5.5, Math.min(13, Math.log10((r.monthly_rev_yi || 1) + 1) * 6.5));
-      const tip = `${r.code} ${r.name} (${r.industry})｜加速差 +${r.accel_gap}pt｜Q3 營益率 ${r.op_margin}%｜Q3 EPS ${r.eps}元`;
+      const tip = `${r.code} ${r.name} (${r.industry})｜加速差 +${r.accel_gap}pt｜${r.season || ""} 營益率 ${r.op_margin}%｜每股盈餘 ${r.eps}元`;
       return `
         <g data-tip="${escapeHtml(tip)}" style="cursor:pointer;">
           <circle cx="${cx}" cy="${cy}" r="${rad.toFixed(1)}" fill="${idx < 6 ? 'var(--tw-up)' : 'var(--brand-primary)'}" fill-opacity="0.72" stroke="#fff" stroke-width="1" />
@@ -1458,13 +1476,13 @@
 
     $('marginalScatterPanel').innerHTML = `
       <div class="chart-panel-title">
-        <span>💎 營收加速差 × Q3 營益率「真獲利品質氣泡圖」</span>
+        <span>營收增幅差距與營業利益率</span>
       </div>
       <div class="chart-panel-sub">越往右上角代表「營收爆發力強 ＋ 本業毛利營益率高」（氣泡大小＝當月營收規模）</div>
       <div class="interactive-svg-wrap">
         <svg viewBox="0 0 ${sw} ${sh}" role="img" aria-label="營收邊際加速差與營業利益率散佈圖">
           <rect x="${sxOf(maxGap * 0.35)}" y="${spT}" width="${sw - spR - sxOf(maxGap * 0.35)}" height="${syOf(15) - spT}" fill="rgba(239,68,68,0.07)" rx="6" />
-          <text x="${sw - spR - 8}" y="${spT + 14}" text-anchor="end" fill="var(--tw-up)" font-size="10" font-weight="700">★ 右上黃金雙優區 (高加速+高營益率)</text>
+          <text x="${sw - spR - 8}" y="${spT + 14}" text-anchor="end" fill="var(--tw-up)" font-size="10" font-weight="700">右上：增幅差距大、營益率高</text>
           <line x1="${spL}" y1="${sh - spB}" x2="${sw - spR}" y2="${sh - spB}" stroke="var(--border-strong)" />
           <line x1="${spL}" y1="${spT}" x2="${spL}" y2="${sh - spB}" stroke="var(--border-strong)" />
           <text x="${(spL + sw - spR) / 2}" y="${sh - 8}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">邊際加速差 (單月YoY - 累計YoY, +pt) ➔</text>
@@ -1487,7 +1505,7 @@
             <th class="right">累計 YoY</th>
             <th class="right">邊際加速差 <button type="button" class="th-help" data-concept="marginal_accel" title="看懂邊際加速差">?</button></th>
             <th class="right">月增 MoM</th>
-            <th class="right">Q3 EPS / 營益率 <button type="button" class="th-help" data-concept="marginal_accel" title="看懂 EPS 與營益率">?</button></th>
+            <th class="right">每股盈餘 / 營益率 <button type="button" class="th-help" data-concept="marginal_accel" title="看懂 EPS 與營益率">?</button></th>
             <th class="right">綜合評分</th>
           </tr>
         </thead>
@@ -1676,10 +1694,10 @@
     );
 
     dualDonutEl.innerHTML = `
-      ${isDemo ? `<div style="margin-bottom:10px;"><span class="badge badge-gold">公開視覺範本模式：匯入本機部位後將自動替換為您真實資產的雙環 X 光圖</span></div>` : ''}
+      ${isDemo ? `<div style="margin-bottom:10px;"><span class="badge badge-gold">示範組合 · 匯入後顯示你的持股</span></div>` : ''}
       <div class="dual-donut-grid">
         <div class="donut-box">
-          <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px;">📄 穿透前：券商表面帳單視角</div>
+          <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px;">帳單上直接持有的資產</div>
           ${surfaceDonut}
           <div class="chart-legend" style="margin-top:10px; justify-content:center;">
             <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>2330現股 ${((direct2330 / total) * 100).toFixed(1)}%</span>
@@ -1689,7 +1707,7 @@
         </div>
 
         <div class="donut-box" style="border-color:var(--brand-primary);">
-          <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px; color:var(--brand-primary);">🔬 穿透後：X 光真實底層總曝險</div>
+          <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px; color:var(--brand-primary);">拆開 ETF 後的估算比重</div>
           ${penetratedDonut}
           <div class="chart-legend" style="margin-top:10px; justify-content:center;">
             <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span>真實台積電 ${((true2330 / total) * 100).toFixed(1)}%</span>
@@ -1742,7 +1760,7 @@
             <div class="stat-tile-val">
               <span class="muted">${fmtNum(surfaceTechPct, 1)}%</span> ➔ <span style="color:var(--brand-primary);">${fmtNum(trueTechPct, 1)}%</span>
             </div>
-            <div class="stat-tile-note">穿透後總計 <strong>${fmtNum(Math.round(trueAllTech / 10000))} 萬</strong> 高度連動科技週期，故減碼弱勢記憶體/網通極為關鍵！</div>
+            <div class="stat-tile-note">穿透後總計 <strong>${fmtNum(Math.round(trueAllTech / 10000))} 萬</strong> 配置於科技相關持股。</div>
           </div>
         </div>
         <div>
@@ -1784,7 +1802,7 @@
           <div class="stacked-bar-row">
             <div style="display:flex; justify-content:space-between; font-size:0.81rem; margin-bottom:4px;">
               <strong>${escapeHtml(info.code)} ${escapeHtml(info.name)} (${escapeHtml(info.type)})</strong>
-              <span class="muted num">總電子含金量 ${fmtNum(info.ai_tech_weight, 1)}%</span>
+              <span class="muted num">電子股比重 ${fmtNum(info.ai_tech_weight, 1)}%</span>
             </div>
             <div class="stacked-bar-track">
               ${w2330 > 0 ? `<div class="stacked-seg" style="width:${w2330}%; background:#f59e0b;" data-tip="${code} 台積電權重：${w2330}%">${w2330 >= 8 ? `台積 ${w2330}%` : ''}</div>` : ''}
@@ -2075,7 +2093,7 @@
 
     if (!snap) {
       banner.className = 'privacy-banner locked';
-      txt.innerHTML = `<span>🛡️ <strong>雲端零個資公開模式</strong>：GitHub 公開倉庫不含任何個人股數、成本或現金。點擊右側貼上本機匯入碼即可將全站圖表切換為您的真實部位。</span>`;
+      txt.innerHTML = `<span><strong>公開資料模式</strong>　匯入持股可看個人分析，資料只存在這台裝置。</span>`;
       openBtn.textContent = '🔑 匯入本機部位';
       openBtn.className = 'btn btn-primary';
       bannerBtn.textContent = '貼上本機匯入碼';
@@ -2245,175 +2263,130 @@
   /* -------------------- 白話投資原理小教室知識庫 (12 大核心主題) -------------------- */
   const CONCEPT_LIBRARY = {
     ma_bias: {
-      chip: '1. 季線・年線與乖離率',
-      category: '大盤與趨勢溫度計',
-      title: '什麼是「季線 (MA60)・年線 (MA240)」與「乖離率」？',
-      oneLiner: '均線就是「過去一段時間大家的平均買進成本」；乖離率則是「現在股價跑離平均成本有多遠」，就像溜狗時小狗離主人牽繩的距離！',
-      principle: '• 季線 (MA60)：過去 60 個交易日（約 3 個月）的平均收盤價，代表「中期趨勢生命線」。股價在季線之上，代表近一季買進的人平均是賺錢的；一旦跌破季線（負乖離），這批人全部變成套牢冤魂，股價反彈回季線時他們會搶著賣出解套，形成壓力。\n• 年線 (MA240)：過去 240 個交易日（約 1 年）的平均成本，是機構法人公認的「長線牛熊分界線」。',
-      rules: [
-        '🟢 站上季線且乖離在 0% ～ +6%：最舒服的多頭健康漫步區，核心持股安心續抱。',
-        '🔴 年線正乖離超過 +15% ～ +20%：小狗跑離主人太遠了！市場過度樂觀，隨時容易拉回修正，切忌追高並應分批減碼弱勢股。',
-        '🟡 跌破季線但還在年線之上（季線負乖離）：短中期進入整理修正，這時要「汰弱留強」，把破線虧損的波段股逢反彈減碼。',
-        '💎 大盤跌破年線（年線負乖離）：歷史級恐慌特價區！別人恐懼時，正是動用機動現金分批低接 0050 的黃金時刻。',
-      ],
-      action: '看盤先看位置再決定動作：不看均線位置就憑感覺買賣，最容易在乖離過大時追在山頂、在跌回年線支撐時砍在阿呆谷！',
+      chip: "均線與乖離率",
+      category: "均線與乖離率",
+      title: "收盤比近期平均高多少？",
+      oneLiner: "季線和年線分別取近 60 和 240 個交易日的平均收盤價。",
+      principle: "乖離率等於收盤價除以均線，再減一。",
+      rules: ["均線 100 元、收盤 105 元，乖離率就是 +5%。"],
+      action: "對照兩條均線，看看不同期間的方向是否一致。",
     },
     market_chips: {
-      chip: '2. 量能・三大法人・融資',
-      category: '市場籌碼與散戶溫度',
-      title: '成交量熱度、三大法人與「融資餘額」怎麼看？',
-      oneLiner: '股價是錢堆出來的！「三大法人」是市場裡最有錢的專業大戶，「融資」則是借錢買股的散戶；跟緊大戶、避開散戶一窩蜂借錢過熱，勝率就過半！',
-      principle: '• 成交量熱度（量能比）：拿今天大盤成交金額除以過去 20 天平均量。高檔突然放大到 1.45 倍以上叫「爆量」，往往是大戶趁熱鬧把股票倒給散戶。\n• 三大法人：指「外資（國際基金，最影響台積電與權值股）」、「投信（國內ETF與基金經理人，最愛買中小型成長股）」、「自營商（券商短線部位）」。\n• 融資餘額：散戶向券商「借錢開槓桿（自備4成、借6成）」買股票的總欠款。借錢的人心態最浮躁，一跌就會怕、大跌就會被券商強制賣股（斷頭）。',
-      rules: [
-        '🔴 警訊組合：大盤高檔爆大量 ＋ 外資連續大賣 ＋ 融資餘額近 20 日暴增超過 200 億 ➔ 典型「大人偷溜、散戶借錢接刀」，必須提高現金水位！',
-        '🟢 轉機組合：大盤大跌後量縮（沒人想賣了）＋ 融資餘額大減清洗乾淨 ＋ 投信/外資開始轉買 ➔ 籌碼沉澱完畢，底部近了！',
-      ],
-      action: '不用每天盯著法人買幾張而緊張，重點看「連續 5～20 天的累積方向」：優先抱緊外資或投信站在買方的核心股，避開法人一路倒貨、融資卻一直增加的弱勢股。',
+      chip: "成交與籌碼",
+      category: "成交與籌碼",
+      title: "最近哪些資金在買賣？",
+      oneLiner: "成交金額看交易熱度，法人買賣超看買賣金額的差額。",
+      principle: "融資餘額是借錢買股票後尚未償還的金額。",
+      rules: ["比較成交金額和近 20 日平均，再看法人近五日合計。"],
+      action: "留意資料期間，單日買超無法說明之後的走勢。",
     },
     position_sizing: {
-      chip: '3. 水位控管＆分批減碼',
-      category: '資金風控與人性克服',
-      title: '為什麼要控管「持股水位」？為什麼減碼要「分批留底倉」？',
-      oneLiner: '留有現金，大跌時你是拿著購物袋去百貨公司週年慶掃貨的貴賓；滿手股票沒現金，大跌時你只能看著帳單失眠！',
-      principle: '散戶最常犯兩個極端錯誤：第一是永遠把錢買滿（100% 持股），遇到股災完全沒子彈買便宜的 0050；第二是單一景氣股買太重套牢後，因為「怕一賣掉就漲回來（賣飛恐懼）」而完全不敢動，結果從小賠抱成腰斬！\n「逢反彈分批減碼、留小部分底倉（例如 7 張分兩批減 4 張、留 3 張）」是專治人性心魔的專業處方：漲上去你還有底倉可以跟著解套開心；萬一繼續跌，你已經把大半資金救出來了！',
-      rules: [
-        '🔵 股票水位高於系統建議上限（如 >70%~80%）：趁盤勢反彈，優先勾選減碼「破線弱勢股」與「占總資產過高的單一景氣股」。',
-        '🟢 機動現金維持 15%～30%：平時看似少賺一點點，但只要遇到一年 1～2 次的大回檔，這筆現金低接創造的超額報酬遠勝平時死抱弱勢股。',
-      ],
-      action: '在分頁 1 直接試著「打勾」每一筆減碼單，親眼看看圓環圖裡的現金緩衝怎麼變厚、股票風險怎麼降回安全綠區，照表掛單就不會被盤中情緒左右！',
+      chip: "股票比重",
+      category: "股票比重",
+      title: "股票占了多少資產？",
+      oneLiner: "股票市值除以總資產，就是持股比重。",
+      principle: "本站將股票與債券、現金分開計算。",
+      rules: ["股票 60 萬元、總資產 100 萬元，持股比重為 60%。"],
+      action: "勾選減碼計畫，查看估算比重如何改變。",
     },
     cycle_55m: {
-      chip: '4. 10號營收＆第55個月窗',
-      category: '台股時間節奏密碼',
-      title: '為什麼要盯「每月 10 號」與「2027/05 第 55 個月觀察窗」？',
-      oneLiner: '台股有兩個超準的生理時鐘：小週期看「每月 10 號月營收體檢」，大週期看「約 55 個月一次的景氣牛熊大循環」！',
-      principle: '• 每月 10 號月營收（台灣獨有優勢！）：美股一季才公布一次財報，但台灣法律規定上市櫃公司「每個月 10 號前」必須公布上個月營業額！讓你每個月都能提早發現誰訂單暴增、誰業績衰退。\n• 第 55 個月景氣觀察窗：回顧台股歷史與國發會景氣循環，從空頭大底部起算（本輪起點為 2022 年 10 月加權指數 12,629 點），經歷復甦、成長到過熱榮景頂峰，往往落在費波那契時間序列第 52～55 個月前後（即 2027 年春季至 5 月附近）。',
-      rules: [
-        '📅 每月 1～10 號：打開本系統分頁 3「邊際雷達」，檢查有沒有新冒出來的營收加速黑馬，同時檢查手中個股營收有沒有連月衰退。',
-        '⏳ 接近第 52～55 個月（2027 上半年）：當市場人人都在喊萬里無雲時，記得逐步把波段獲利鎖進美債與現金底座，不當最後一棒！',
-      ],
-      action: '時間倒數計時器的目的不是預測哪一天會崩盤，而是提醒自己「現在處於春夏秋冬哪個季節」——春天勇敢播種、深秋記得收割！',
+      chip: "事件日曆",
+      category: "事件日曆",
+      title: "觀察日期到了要看什麼？",
+      oneLiner: "營收揭露與除息提供追蹤公司的時間點。",
+      principle: "除息日和股息入帳日是兩個日期。",
+      rules: ["第 55 個月是本站設定的觀察日期，無法據此判定市場轉折。"],
+      action: "先看公司公告，再和上一期資料比較。",
     },
     three_buckets: {
-      chip: '5. 帳單照妖鏡三大部位',
-      category: '獲利結構診斷',
-      title: '什麼是「成長核心 vs 收息底座 vs 聽消息波段股」？',
-      oneLiner: '把投資組合想像成一支球隊：前鋒負責得分（成長核心）、後衛負責守門發薪水（收息底座），最怕請了一堆不防守又狂失誤的臨時工（聽消息景氣波段股）！',
-      principle: '• 🚀 成長核心（如 0050、2330 台積電）：跟著台灣最強前 50 大企業與全球 AI 生產力一起長大，是讓資產翻倍的真正引擎。\n• 🛡️ 收息與防禦底座（如 0056、00919、中華電、金融、美債 20 年）：波動較溫和，每年穩定配發股息現金流，大盤震盪時幫你穩住心態。\n• 🎢 聽消息／景氣循環波段股（如記憶體、鋼鐵、面板、航運、題材中小型股）：獲利高度看報價臉色，報價好時新聞天天吹捧，等散戶重倉買進往往已是景氣高點，一跌就是三、五成！',
-      rules: [
-        '✅ 健康帳單：成長核心占最大宗並創造主要正報酬，收息底座穩定正貢獻，波段股即使看錯也只占總資金極小比例（不傷筋骨）。',
-        '⚠️ 危險帳單：單一檔景氣循環股投入金額竟然跟 0050 一樣大！一旦逆風就會把核心股賺的錢全部賠光。',
-      ],
-      action: '到分頁 2 看一眼「正負雙向橫條圖」：把左邊綠色虧損長條透過分批減碼瘦身，把回收的錢轉去右邊紅色長條的核心資產，你的資產曲線就會立刻脫胎換骨！',
+      chip: "持股分類",
+      category: "持股分類",
+      title: "哪類持股影響最大？",
+      oneLiner: "依用途將部位分成成長、收息與波段三類。",
+      principle: "投入金額越大的部位，同樣的漲跌幅對總資產影響越大。",
+      rules: ["先比金額，再比各類持股的報酬率。"],
+      action: "查看損益圖，找出影響最大的持股。",
     },
     pe_pb_mdd_rsi: {
-      chip: '6. PE/PB位階・MDD・RSI',
-      category: '個股估值與風險指標',
-      title: '一次看懂：5 年 PE/PB 百分位、1Y MDD 最大回撤與 RSI14',
-      oneLiner: 'PE/PB 位階告訴你「現在買貴還是買便宜」；MDD 告訴你「最痛會跌多深」；RSI 告訴你「短線大家是不是搶過頭了」！',
-      principle: '• 本益比 (PE) 與 5 年位階 (%)：PE＝股價 ÷ 每股盈餘（回本年數）。但不同產業合理 PE 不同（台積電 20 倍算合理、傳產 20 倍可能太貴），所以直接看「5 年歷史位階 %」最準！例如位階 25% 代表現在比過去 5 年裡 75% 的時間都便宜；位階 90% 代表處於 5 年最貴前 10%！\n• 股價淨值比 (PB)：股價 ÷ 公司清算帳面價值。金融股與景氣循環股（如記憶體、鋼鐵）看 PB 比看 PE 準——因為景氣頂峰時 PE 看起來很低（假便宜），但 PB 位階往往高達 80% 以上（真昂貴）！\n• 1Y MDD（近一年最大回撤）：過去一年從最高點摔到最低點跌掉幾 %（例如 -51% 代表曾腰斬），用來衡量這檔股票「脾氣有多暴烈」。\n• RSI14（相對強弱指標 0~100）：短線買賣力道溫度計。',
-      rules: [
-        '🟢 5年 PE/PB 位階 < 35%：歷史偏便宜區（但需排除本業正在衰退的夕陽股）。',
-        '🔴 5年 PE/PB 位階 > 80% 且 RSI14 > 75：歷史昂貴區＋短線過熱搶買，切勿追高！',
-        '💎 RSI14 < 30：短線恐慌超賣區，好股票常在此出現反彈買點。',
-      ],
-      action: '買進任何個股前，先喵一眼它的「1Y MDD」與「PB 5年位階」：如果一檔股票動輒回撤 -50% 且 PB 位階在 80% 高檔，絕對不可重倉！',
+      chip: "估值與波動",
+      category: "估值與波動",
+      title: "怎麼看估值和過去的跌幅？",
+      oneLiner: "本益比用股價對照每股盈餘，股價淨值比用股價對照每股淨值。",
+      principle: "歷史百分位比較同一檔股票的有效歷史資料。",
+      rules: ["最大回撤是從先前高點到後續低點的最大跌幅。RSI 衡量近期漲跌動能。"],
+      action: "留意獲利變化與資料期間，再判讀估值位置。",
     },
     rule_622: {
-      chip: '7. 6-2-2 黃金配置法則',
-      category: '長線獲利最大化藍圖',
-      title: '什麼是「6-2-2 獲利最大化黃金配置法則」？',
-      oneLiner: '60% 買台灣國運與 AI 龍頭賺複利、20% 買高息與美債領現金、20% 留機動資金抓飆股或等崩盤撿便宜——進可攻、退可守！',
-      principle: '為什麼多數散戶忙進忙出 5 年，績效卻輸給單純買 0050？因為把太多資金卡在不會長大的傳產股或套牢的題材股。6-2-2 法則把資金明確切出三個專用帳戶：\n1. 【60% 成長核心】：鎖定 0050、2330 等具備護城河的市值龍頭，平時打死不賣，完整吃下長線複利。\n2. 【20% 收息底座】：配置 0056、00919、電信金融與美債 20 年，提供穩定現金流與抗跌緩衝。\n3. 【20% 機動現金＆邊際加速衛星】：平時握有現金，只有當大盤回檔或分頁 3 出現「高邊際加速精銳股」時才小部位出擊，且嚴守停損停利。',
-      rules: [
-        '📌 單一衛星波段股上限：絕不超過總資產的 5%～8%（例如 1,000 萬總資產，單一題材股最多買 50～80 萬，絕不買到 280 萬！）。',
-        '📌 每年一次再平衡：若股票大漲超過設定比例，把多賺的獲利撥一點回美債與現金，自動達成「高賣低買」。',
-      ],
-      action: '在分頁 2 下方拉動「6-2-2 模擬器」滑桿，比較 11% 加權年化與 5.5% 拖累組在 5 年後的終值差距，這就是紀律配置的價值！',
+      chip: "配置試算",
+      category: "配置試算",
+      title: "六成、兩成、兩成怎麼算？",
+      oneLiner: "模型把資產分給成長、收息與波段三類。",
+      principle: "各類報酬率乘上配置比例，加總後用於試算。",
+      rules: ["假設投入 100 萬元，三類分別配置 60 萬、20 萬、20 萬。"],
+      action: "調低其中一類的假設報酬率，觀察期末差額。",
     },
     marginal_accel: {
-      chip: '8. 邊際加速＆排除營建',
-      category: '全市場黑馬選股邏輯',
-      title: '什麼是「單月 YoY 大幅超越累計 YoY」？為何要排除營建股？',
-      oneLiner: '股價最會飆的時刻，不是公司「本來就很好」，而是公司「突然比前幾個月變得更好（踩油門加速）」的那一瞬間！',
-      principle: '• YoY（年增率）：跟「去年同一個月」比成長多少 %（避免淡旺季誤差）。\n• 累計 YoY：今年 1 月累積到現在，跟去年同期比成長多少 %（代表過去幾個月的平均表現）。\n• 邊際加速差（單月 YoY － 累計 YoY）：如果前 10 個月累計只成長 +10%，最新單月突然跳到 +55%（加速差 +45 pt），代表新訂單或新產品剛開始大爆發！\n• 搭配 Q3 EPS（每股賺幾元）與營益率（本業每做 100 元生意實賺幾元）：確保不是靠賣土地業外充數，而是本業真正在賺錢！',
-      rules: [
-        '🚫 為什麼自動排除營建股？建商蓋房子 3 年沒營收，交屋那個月營收年增率常暴衝 +500%～+2,000%，但房子交完下個月營收又沒了！新手看營收排行去追營建股最容易套在山頂，所以系統已自動幫您過濾掉。',
-        '✅ 精銳入選條件：單月 YoY ≥ 20% ＋ 超越累計 YoY ≥ 15 個百分點 ＋ Q3 EPS > 0 ＋ 營益率 ≥ 3% ＋ 成交量足夠。',
-      ],
-      action: '想用小資金做波段時，別再聽親友或群組報明牌！直接從分頁 3 右上角「高加速＋高營益率」名單中挑選站上季線的標的。',
+      chip: "營收加速",
+      category: "營收加速",
+      title: "公司最近成長得更快嗎？",
+      oneLiner: "單月和累計年增率都和去年同期比較。",
+      principle: "兩個年增率相減，差距用百分點表示。",
+      rules: ["單月成長 50%、累計成長 20%，單月多出 30 個百分點。"],
+      action: "搭配營業利益率，再查下期營收能否延續。",
     },
     insider_pledge: {
-      chip: '9. 申報轉讓＆董監質押',
-      category: '證交所內部人防雷',
-      title: '怎麼看懂「大股東申報轉讓」與「董監設質斷頭地雷」？',
-      oneLiner: '沒有人比公司老闆跟董事更清楚自家生意好不好！老闆偷偷在市場大賣股票、或把股票拿去銀行押滿借錢，我們一定要第一時間避開！',
-      principle: '台灣證交所規定，公司董事、經理人或持股超過 10% 的大股東要賣股票前，必須提前公告「申報轉讓 (t187ap12_L)」；拿股票去銀行抵押借錢則會揭露在「董監設質 (t187ap11_L)」。\n但申報轉讓要看懂「轉讓方式」才不會自己嚇自己：\n• 🔴 一般交易／鉅額逐筆：代表三天後大股東真的要在公開市場直接倒貨賣股票換現金，屬於「真實直接賣壓」！\n• 🟢 贈與／信託：通常是老闆把股票過戶給小孩節稅或做家族信託，股票沒有賣到市場上，影響較小。\n• 💣 董監設質過高（>50%～80%）：代表大股東缺錢把自家股票押給銀行。萬一遇到大盤崩跌，銀行會追繳保證金，大股東補不出錢就會被銀行「強制砍倉斷頭」，引發連續跌停無量崩盤！',
-      rules: [
-        '🚨 看到持股出現「一般交易」大額申報轉讓（動輒數千至數萬張）：短線籌碼承壓，切勿急著去接刀攤平。',
-        '💣 全體董監設質比 > 50%（甚至 80% 以上）：列入拒絕往來黑名單，再便宜都不碰！',
-      ],
-      action: '本系統每天收盤自動抓證交所最新名單，並在分頁 1 自動幫您的本機持股做防雷比對，顯示綠色勾勾就代表您的持股很乾淨！',
+      chip: "轉讓與質押",
+      category: "轉讓與質押",
+      title: "公告裡的股票已經賣了嗎？",
+      oneLiner: "申報轉讓列出預計數量、期間和方式，實際成交需另外確認。",
+      principle: "設質比例表示董事與監察人持有的股票有多少已作為擔保。",
+      rules: ["比較一般交易、信託與贈與，三者用途不同。"],
+      action: "查看申報股數占申報人持股的比例。",
     },
     etf_xray: {
-      chip: '10. ETF 穿透 X 光原理',
-      category: '隱藏風險透視',
-      title: '什麼是「ETF 穿透 X 光」？為什麼帳面占比會騙人？',
-      oneLiner: '買 ETF 就像買「綜合滷味拼盤」——如果你買了三盤不同名字的拼盤，裡面卻全都放滿豆干，你實際吃進去的豆干早就超標了！',
-      principle: '在券商 App 裡，`0050` 只會顯示為一列「元大台灣50」，你不會感覺到裡面有約 **58.2% 是台積電 (`2330`)**、高達 **85.9% 全是科技電子股**；`0056` 與 `00919` 雖然叫高股息，底層也有 **53%～65% 是半導體、AI 伺服器與 IC 設計電子股**；`00981A` 主動成長 ETF 更有 **92% 是 AI 電子股**！\n當我們把每一檔 ETF 按成分股權重「拆開還原」加總到你的現股上，才能看到你真正的風險集中度。',
-      rules: [
-        '🔍 常見震撼發現：帳面上以為台積電只占 3%，穿透後才發現台積電其實占了總資產將近 24%（已經非常充足）！',
-        '⚡ 電子總曝險警覺：若穿透後 AI 與電子股已占總資產 70% 以上，代表科技業好你已經大賺，千萬別再把剩下的錢重壓在二線虧損電子股上。',
-      ],
-      action: '在分頁 4 切換「表面帳單占比」與「穿透後真實曝險」，觀察左右兩個圓環的變化，買新股票前先確認不會重複堆疊同一種風險！',
+      chip: "ETF 重疊",
+      category: "ETF 重疊",
+      title: "同一家公司占多少？",
+      oneLiner: "直接買的股票與 ETF 內持有的同家公司都要計入。",
+      principle: "資產中的 ETF 比重乘上該公司在 ETF 內的權重，就是間接比重。",
+      rules: ["總資產的四成買入 ETF，其中一半投資甲公司，間接比重就是兩成。"],
+      action: "再加上直接持股，並確認權重資料的日期。",
     },
     etf_types: {
-      chip: '11. 四大類 ETF 差異',
-      category: '工具特性比較',
-      title: '市值型 (0050)、高股息 (0056/00919)、美債 (00679B) 與主動型 (00981A) 差在哪？',
-      oneLiner: '沒有哪一檔 ETF 最完美，只有搞懂它們各自的「任務分工」，才不會拿螺絲起子去釘鐵釘！',
-      principle: '• 市值型 ETF (`0050`)：自動買進台灣市值最大的前 50 強公司，弱者淘汰、強者越買越多。配息率看似不高，但長期「股價成長＋含息總報酬」是台股最強王者。\n• 高股息 ETF (`0056`、`00919`)：挑選預測或當下配息率較高的成熟企業（不含低殖利率但高成長的台積電）。優點是每季現金流豐厚、心理踏實；缺點是遇到台積電獨漲的大多頭時漲幅會落後大盤。\n• 長天期美債 ETF (`00679B`)：借錢給美國政府收利息，屬於「海外所得免扣二代健保補充保費」，且在股市發生系統性崩盤、聯準會降息時具備避險緩衝效果，但受匯率與利率波動影響。\n• 主動型台股增長 ETF (`00981A`)：由基金經理人主動挑選高成長 AI 供應鏈（單一持股上限約 10%），不配息、獲利直接滾入淨值，波動比 0050 更大，適合當衛星配置。',
-      rules: [
-        '🏆 資產累積期主力：以 `0050` 為大宗（60% 核心），讓台積電與龍頭企業幫你衝總報酬。',
-        '💵 現金流輔助：以 `0056`/`00919`/`00679B` 為收息防禦底座（20%），領到的息在年輕或資產累積期回買 `0050`。',
-      ],
-      action: '參考分頁 4 的「100% 堆疊結構橫條圖」，一眼就能看清這幾檔 ETF 肚子裡裝的東西完全不同、剛好互補！',
+      chip: "ETF 類型",
+      category: "ETF 類型",
+      title: "不同 ETF 主要持有什麼？",
+      oneLiner: "市值型、高股息型、債券型與主動型 ETF 的選擇方式不同。",
+      principle: "市值型按指數規則配置，高股息型按選股與配息相關條件篩選。",
+      rules: ["債券 ETF 會受利率影響，主動型 ETF 的組合會隨經理人的配置變動。"],
+      action: "用成分表對照前幾大持股是否重複。",
     },
     yield_cost: {
-      chip: '12. 成本殖利率 vs 現價',
-      category: '領息觀念釐清',
-      title: '「成本殖利率」與「現價殖利率」差在哪裡？該看哪一個？',
-      oneLiner: '「成本殖利率」用來犒賞過去買得早的自己；「現價殖利率」用來判斷現在這筆錢值不值得繼續放這裡！',
-      principle: '舉個超簡單的例子：你多年前用 **28 元**買進一檔高股息 ETF，今年它配息 **3.6 元**，而它現在股價已經漲到 **48 元**：\n• 你的【成本殖利率】＝ 3.6 ÷ 28 ＝ **12.8%**（看著超爽！代表當初投入的本金每年回本超過一成！）\n• 它的【現價殖利率】＝ 3.6 ÷ 48 ＝ **7.5%**（代表如果你今天拿新錢去買，或是把現在 48 元市值的資金留在裡面，真實的年配息率是 7.5%）。',
-      rules: [
-        '😊 抱股信心看「成本殖利率」：當大盤震盪時，看到自己持有成本極低、每年領息超過成本 8%~10%，能幫助你安心抱緊好資產不被洗出場。',
-        '🧮 資金效率看「現價殖利率＋總報酬率」：如果一檔老傳產股股價不漲反跌、現價殖利率只剩 1%~2%，就算以前買過也該汰弱換強！',
-      ],
-      action: '在分頁 5 上方同時幫您算出了「成本殖利率」與「現價殖利率」，兩個數字一起看最客觀！',
+      chip: "殖利率",
+      category: "殖利率",
+      title: "殖利率的分母是哪個價格？",
+      oneLiner: "成本殖利率用買入成本，現價殖利率用目前價格。",
+      principle: "兩者都可以用每股年度股息除以對應價格估算。",
+      rules: ["假設一年配 3 元，買入價 50 元，成本殖利率為 6%。"],
+      action: "先確認股息是已公布金額或預估值。",
     },
     drip_compound: {
-      chip: '13. 股息回買 0050 複利',
-      category: '財富滾雪球引擎',
-      title: '為什麼「股息 100% 回買 0050」10 年會拉開這麼驚人的差距？',
-      oneLiner: '單利是「本金生利息，利息花光光」；複利是「本金生兒子（股息），兒子再去買 0050 生孫子」——時間越久，孫子賺的比本金還多！',
-      principle: '很多人喜歡買高股息領現金，但如果還沒退休就把每年領到的 20 幾萬股息拿去吃大餐或放銀行活存，你的股票張數永遠不會增加。\n反過來，如果你採用**「高息底座生現金 ➔ 100% 自動買進 0050 零股／整張」**：\n1. 你完全不用動用薪水，每年就有免費銀彈逢低買進台灣最強 50 大企業。\n2. 買進的 `0050` 本身長期年化成長率高，第二年這批 `0050` 又會漲價並配息，形成「雙層指數加速曲線」！',
-      rules: [
-        '🌱 前 1～3 年：兩條線看起來差距還不大（這時最容易沒耐心放棄）。',
-        '🌳 第 6～10 年：複利拐點出現！藍線（回買 0050）會像飛機起飛一樣向上彎曲，多滾出數百萬的純複利紅利！',
-      ],
-      action: '每次收到股息入帳通知簡訊的當天（或隔天），不用猜高低點，直接把那筆金額下單買進 `0050` 零股，這是最簡單卻最無敵的致富習慣！',
+      chip: "股息再投入",
+      category: "股息再投入",
+      title: "兩條線為什麼會分開？",
+      oneLiner: "再投入的股息會成為下一期投資本金。",
+      principle: "試算使用你設定的股息與報酬率，每期實際結果會變動。",
+      rules: ["兩條線比較期末資產，領出花用的金額已離開帳戶。"],
+      action: "調整報酬率，看看不同假設對差額有多大影響。",
     },
     privacy_arch: {
-      chip: '14. 雲端零個資安全原理',
-      category: '資訊安全與隱私',
-      title: '為什麼這個公開網站「完全不會外洩」我的個人資產？',
-      oneLiner: 'GitHub 雲端只負責每天幫你準備好「公開報紙（全市場行情）」，而你的「私人帳本」只鎖在你自己手機或電腦瀏覽器的保險箱裡！',
-      principle: '一般記帳網站或投資 App 需要你註冊帳號，把你的持股跟金額傳送到廠商的雲端資料庫儲存——萬一伺服器被駭，個資就外流了。\n本系統採用「雲端與本機徹底分離」設計：\n1. **雲端公開倉庫 (`market_data.json`)**：每天傍晚 18:30 自動去證交所抓全市場公開收盤價與財報，裡面沒有任何人的持股資料。\n2. **您的瀏覽器 (`localStorage`)**：當您貼上 Base64 匯入碼時，解碼與加減乘除全部在「您手機/電腦自己的晶片裡」離線算完，不會發送任何一筆網路請求把您的持股傳出去！',
-      rules: [
-        '📱 換手機或電腦時：因為資料只存在原本那台裝置裡，換新手機開啟網址時會看到空白公開版，只要貼上同一組 Base64 匯入碼就瞬間同步了！',
-        '🗑️ 公用電腦使用後：點一下「清除本機個資」按鈕，該台瀏覽器內的紀錄就會一秒歸零。',
-      ],
-      action: '請把對話中的「Base64 專屬匯入碼」保存在您個人的密碼本或私人備忘錄中，隨時都能在自己的手機與電腦安心使用！',
+      chip: "本機資料",
+      category: "本機資料",
+      title: "匯入的持股存在哪裡？",
+      oneLiner: "你的股數、成本和現金存在這台裝置的瀏覽器。",
+      principle: "網頁讀取公開行情後，在瀏覽器內計算持股分析。",
+      rules: ["清除網站資料或更換瀏覽器，都可能需要重新匯入。"],
+      action: "把匯入碼保存在私人位置，共用裝置使用後可清除本機資料。",
     },
   };
 
@@ -2443,22 +2416,22 @@
 
     $('conceptModalBody').innerHTML = `
       <div class="concept-section-box" style="border-left:4px solid var(--brand-primary);">
-        <h4>🎯 一句話白話秒懂</h4>
+        <h4>一句話讀懂</h4>
         <p style="font-weight:600; color:var(--text-primary);">${fmtRichText(item.oneLiner)}</p>
       </div>
 
       <div class="concept-section-box">
-        <h4>⚙️ 背後的運作原理是什麼？</h4>
+        <h4>怎麼計算或比較</h4>
         ${paragraphs}
       </div>
 
       <div class="concept-section-box">
-        <h4>🚦 實戰怎麼看紅綠燈？（判讀標準）</h4>
+        <h4>怎麼讀</h4>
         <ul>${rulesHtml}</ul>
       </div>
 
       <div class="concept-section-box" style="border-left:4px solid var(--accent-gold);">
-        <h4>💡 套用在您的投資該怎麼做？</h4>
+        <h4>接著觀察</h4>
         <p>${fmtRichText(item.action)}</p>
       </div>
     `;
