@@ -1526,6 +1526,59 @@ details.guide-accordion[open] summary::after {
   margin-bottom: 5px;
 }
 
+/* 視覺化填表輸入持股編輯器 (供家人免寫程式輕鬆建立部位) */
+.modal-dialog.modal-wide {
+  max-width: 720px;
+}
+
+.vault-editor-box {
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin: 10px 0;
+  max-height: 52dvh;
+  overflow-y: auto;
+}
+
+.vault-holding-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr 1.05fr auto;
+  gap: 6px;
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 640px) {
+  .vault-holding-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.vault-field label {
+  display: block;
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.vault-field input,
+.vault-field select {
+  width: 100%;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+
 
 
 .morning-brief {

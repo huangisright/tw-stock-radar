@@ -588,27 +588,59 @@
     </div>
   </div>
 
-  <!-- 本機 localStorage 匯入 / 備份 / 清除 隱私保險箱視窗 -->
+  <!-- 本機 localStorage 匯入 / 填表編輯 / 備份 / 清除 隱私保險箱視窗 -->
   <div class="modal-backdrop" id="vaultModal" role="dialog" aria-modal="true" aria-labelledby="vaultModalTitle">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-wide">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <h2 id="vaultModalTitle" style="margin:0; font-size:1.12rem;">🔐 本機 localStorage 隱私部位保險箱</h2>
+        <h2 id="vaultModalTitle" style="margin:0; font-size:1.12rem;">🔐 本機隱私部位設定（僅存於此裝置）</h2>
         <button type="button" class="btn btn-icon" id="closeVaultModalBtn" aria-label="關閉視窗">✕</button>
       </div>
-      <p class="muted" style="font-size:0.82rem; margin:8px 0 6px;">
-        所有個人持股、成本、機動現金與減碼掛單紀錄<strong>僅儲存在您目前手機或電腦瀏覽器的 localStorage</strong>，絕不會上傳至任何伺服器或 GitHub。支援直接貼上 <strong>Base64 專屬匯入碼</strong> 或 <strong>JSON 格式</strong>：
+      <p class="muted" style="font-size:0.81rem; margin:6px 0 10px;">
+        所有資料<strong>只會存在目前這支手機或電腦的瀏覽器裡</strong>，別人打開同一個網址完全看不到您的數字，非常適合分享給家人各自建立自己的帳本！
       </p>
-      <textarea id="vaultImportTextarea" class="modal-textarea" placeholder="請在此貼上您的專屬 Base64 匯入碼或 JSON 明細..."></textarea>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div class="segmented-switch" role="tablist">
+          <button type="button" class="seg-btn active" id="vaultTabFormBtn">✍️ 填表輸入／修改持股（免寫程式）</button>
+          <button type="button" class="seg-btn" id="vaultTabCodeBtn">📋 貼上或複製 Base64 匯入碼</button>
+        </div>
+      </div>
+
+      <!-- 模式 A：視覺化填表輸入（適合家人直接填寫或日常調整股數） -->
+      <div id="vaultFormPane">
+        <div class="vault-editor-box">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--border-subtle);">
+            <div style="flex:1; min-width:200px;">
+              <label for="vaultCashInput" style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">💰 帳外可用機動現金（元）</label>
+              <input type="number" id="vaultCashInput" class="input-control num" style="width:100%;" min="0" step="1000" placeholder="例如 100000" value="0" />
+            </div>
+            <div style="padding-top:16px;">
+              <button type="button" class="btn btn-primary" id="addHoldingRowBtn">＋ 新增一檔股票 / ETF</button>
+            </div>
+          </div>
+
+          <div id="vaultHoldingRowsWrap"></div>
+        </div>
+      </div>
+
+      <!-- 模式 B：Base64 / JSON 匯入碼快速貼上與跨裝置同步 -->
+      <div id="vaultCodePane" hidden>
+        <p class="muted" style="font-size:0.79rem; margin:4px 0;">
+          若您已有專屬 <strong>Base64 匯入碼</strong>（或想把電腦設好的部位複製到自己手機），可直接在此貼上或複製：
+        </p>
+        <textarea id="vaultImportTextarea" class="modal-textarea" placeholder="請在此貼上專屬 Base64 匯入碼或 JSON 明細..."></textarea>
+      </div>
+
       <div id="vaultFeedbackMsg" style="font-size:0.82rem; min-height:20px;"></div>
 
       <div class="modal-footer">
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn" id="exportBase64Btn" title="將目前本機設定匯出為 Base64 以便同步至另一台裝置">📋 複製目前 Base64 碼</button>
+          <button type="button" class="btn" id="exportBase64Btn" title="產生專屬 Base64 備份碼，方便貼到自己另一台手機或存進備忘錄">📋 複製專屬 Base64 備份碼</button>
           <button type="button" class="btn btn-danger-outline" id="clearVaultBtn">🗑️ 清除本機個資</button>
         </div>
         <div style="display:flex; gap:8px;">
           <button type="button" class="btn" id="cancelVaultBtn">取消</button>
-          <button type="button" class="btn btn-primary" id="saveVaultBtn">儲存並解鎖本機部位</button>
+          <button type="button" class="btn btn-primary" id="saveVaultBtn">💾 儲存並解鎖本機部位</button>
         </div>
       </div>
     </div>

@@ -2104,17 +2104,125 @@
     } catch (_) {}
   }
 
-  function openVaultModal() {
+  function lookupStockLabel(code) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!c) return '輸入代號自動帶出名稱';
+    const q = getLiveQuote(c);
+    if (q && q.close !== null && q.name && q.name !== c) {
+      return `${q.name} (現價 ${q.close})`;
+    }
+    return q?.name && q.name !== c ? q.name : '上市櫃代號';
+  }
+
+  function createHoldingFormRowHtml(h = {}) {
+    const code = h.code || '';
+    const shares = h.shares || '';
+    const avgCost = h.avgCost || '';
+    const bucket = h.bucket || 'auto';
+    return `
+      <div class="vault-holding-row">
+        <div class="vault-field">
+          <label>代號 · <span class="v-stock-label" style="color:var(--brand-primary); font-weight:600;">${escapeHtml(lookupStockLabel(code))}</span></label>
+          <input type="text" class="v-code num" placeholder="如 0050、2330" value="${escapeHtml(code)}" />
+        </div>
+        <div class="vault-field">
+          <label>持有股數（1張=1000股）</label>
+          <input type="number" class="v-shares num" min="1" step="1" placeholder="如 1000" value="${escapeHtml(shares)}" />
+        </div>
+        <div class="vault-field">
+          <label>買進均價（元/股）</label>
+          <input type="number" class="v-avg num" min="0" step="0.01" placeholder="如 85.5" value="${escapeHtml(avgCost)}" />
+        </div>
+        <div class="vault-field">
+          <label>部位角色分類</label>
+          <select class="v-bucket">
+            <option value="auto" ${bucket === 'auto' ? 'selected' : ''}>✨ 系統自動分類</option>
+            <option value="growth_core" ${bucket === 'growth_core' ? 'selected' : ''}>🚀 成長核心</option>
+            <option value="dividend_base" ${bucket === 'dividend_base' ? 'selected' : ''}>🛡️ 收息防禦底座</option>
+            <option value="swing_trade" ${bucket === 'swing_trade' ? 'selected' : ''}>🎢 波段觀察股</option>
+          </select>
+        </div>
+        <div style="padding-top:14px; text-align:right;">
+          <button type="button" class="btn btn-icon v-remove-row" title="刪除此檔">✕</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function setVaultPaneMode(mode) {
+    const isForm = mode === 'form';
+    $('vaultTabFormBtn').classList.toggle('active', isForm);
+    $('vaultTabCodeBtn').classList.toggle('active', !isForm);
+    $('vaultFormPane').hidden = !isForm;
+    $('vaultCodePane').hidden = isForm;
+  }
+
+  function populateVaultForm(prof) {
+    $('vaultCashInput').value = prof ? String(prof.cash || 0) : '0';
+    const wrap = $('vaultHoldingRowsWrap');
+    if (prof && prof.holdings?.length) {
+      wrap.innerHTML = prof.holdings.map((h) => createHoldingFormRowHtml(h)).join('');
+    } else {
+      wrap.innerHTML = createHoldingFormRowHtml({});
+    }
+  }
+
+  function collectProfileFromForm() {
+    const cash = Math.max(0, Number($('vaultCashInput').value || 0));
+    const rowEls = document.querySelectorAll('#vaultHoldingRowsWrap .vault-holding-row');
+    const holdings = [];
+    rowEls.forEach((row) => {
+      const code = String(row.querySelector('.v-code')?.value || '').trim().toUpperCase();
+      const shares = Number(row.querySelector('.v-shares')?.value || 0);
+      const avgCost = Number(row.querySelector('.v-avg')?.value || 0);
+      const rawBucket = row.querySelector('.v-bucket')?.value || 'auto';
+      if (!code || shares <= 0) return;
+      const q = getLiveQuote(code);
+      const refAvg = avgCost > 0 ? avgCost : (q.close || 0);
+      const existing = state.profile?.holdings?.find((x) => x.code === code);
+      const totalCost = existing && Math.abs(existing.avgCost - refAvg) < 0.015 && existing.shares === shares
+        ? existing.totalCost
+        : Math.round(shares * refAvg);
+      holdings.push({
+        code,
+        name: (q.name && q.name !== code) ? q.name : (existing?.name || code),
+        shares,
+        totalCost,
+        avgCost: Number(refAvg.toFixed(2)),
+        bucket: rawBucket === 'auto' ? inferBucket(code) : rawBucket,
+      });
+    });
+
+    if (!holdings.length) {
+      throw new Error('請至少填寫一檔有效股票代號與股數（或切換至右側貼上 Base64 匯入碼）');
+    }
+
+    const heldCodes = new Set(holdings.map((h) => h.code));
+    const keptCustomPlan = (state.profile?.actionPlan || []).filter(
+      (p) => heldCodes.has(p.code) && !String(p.id || '').startsWith('auto-')
+    );
+    const coveredByCustom = new Set(keptCustomPlan.map((p) => p.code));
+    const extraAutoPlan = buildAutoActionPlan(holdings.filter((h) => !coveredByCustom.has(h.code)));
+
+    return {
+      version: '3.0',
+      cash,
+      holdings,
+      actionPlan: [...keptCustomPlan, ...extraAutoPlan],
+    };
+  }
+
+  function openVaultModal(preferCodeMode = false) {
     const modal = $('vaultModal');
     const msg = $('vaultFeedbackMsg');
     msg.textContent = '';
+    populateVaultForm(state.profile);
     if (state.profile) {
       $('vaultImportTextarea').value = encodeUtf8Base64(state.profile);
-      msg.style.color = 'var(--text-muted)';
-      msg.textContent = '上方顯示您目前儲存於本機的 Base64 匯入碼，可直接複製同步至手機，或貼上新碼覆蓋。';
     } else {
       $('vaultImportTextarea').value = '';
     }
+    setVaultPaneMode(preferCodeMode ? 'code' : 'form');
     modal.classList.add('open');
   }
 
@@ -2409,12 +2517,40 @@
       applyTheme(cur === 'dark' ? 'light' : 'dark');
     });
 
-    $('openVaultBtn').addEventListener('click', openVaultModal);
-    $('bannerImportBtn').addEventListener('click', openVaultModal);
+    $('openVaultBtn').addEventListener('click', () => openVaultModal(false));
+    $('bannerImportBtn').addEventListener('click', () => openVaultModal(false));
     $('closeVaultModalBtn').addEventListener('click', closeVaultModal);
     $('cancelVaultBtn').addEventListener('click', closeVaultModal);
     $('vaultModal').addEventListener('click', (e) => {
       if (e.target === $('vaultModal')) closeVaultModal();
+    });
+
+    $('vaultTabFormBtn')?.addEventListener('click', () => setVaultPaneMode('form'));
+    $('vaultTabCodeBtn')?.addEventListener('click', () => setVaultPaneMode('code'));
+
+    $('addHoldingRowBtn')?.addEventListener('click', () => {
+      const wrap = $('vaultHoldingRowsWrap');
+      wrap.insertAdjacentHTML('beforeend', createHoldingFormRowHtml({}));
+    });
+
+    $('vaultHoldingRowsWrap')?.addEventListener('input', (e) => {
+      if (e.target.classList.contains('v-code')) {
+        const row = e.target.closest('.vault-holding-row');
+        const lbl = row?.querySelector('.v-stock-label');
+        if (lbl) lbl.textContent = lookupStockLabel(e.target.value);
+      }
+    });
+
+    $('vaultHoldingRowsWrap')?.addEventListener('click', (e) => {
+      const rmBtn = e.target.closest('.v-remove-row');
+      if (rmBtn) {
+        const rows = document.querySelectorAll('#vaultHoldingRowsWrap .vault-holding-row');
+        if (rows.length > 1) {
+          rmBtn.closest('.vault-holding-row')?.remove();
+        } else {
+          $('vaultHoldingRowsWrap').innerHTML = createHoldingFormRowHtml({});
+        }
+      }
     });
 
     // 白話投資原理視窗關閉事件
@@ -2451,7 +2587,7 @@
       }
       const openBtn = e.target.closest('[data-open-vault]');
       if (openBtn) {
-        openVaultModal();
+        openVaultModal(false);
         return;
       }
       const jumpBtn = e.target.closest('[data-jump-tab]');
@@ -2469,41 +2605,54 @@
     });
 
     $('saveVaultBtn').addEventListener('click', () => {
-      const raw = $('vaultImportTextarea').value;
       const msg = $('vaultFeedbackMsg');
+      const isFormMode = !$('vaultFormPane').hidden;
       try {
-        const parsed = decodeImportPayload(raw);
+        let parsed;
+        if (isFormMode) {
+          parsed = collectProfileFromForm();
+        } else {
+          parsed = decodeImportPayload($('vaultImportTextarea').value);
+        }
         state.profile = parsed;
         state.simSyncedWithProfile = false;
         state.dripSyncedWithProfile = false;
         localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(parsed));
+        $('vaultImportTextarea').value = encodeUtf8Base64(parsed);
         msg.style.color = 'var(--tw-down)';
-        msg.textContent = `✅ 成功匯入 ${parsed.holdings.length} 檔持股並更新全站視覺圖表！`;
+        msg.textContent = `✅ 成功儲存 ${parsed.holdings.length} 檔持股至本機並更新全站圖表！`;
         renderAll();
         setTimeout(closeVaultModal, 450);
       } catch (err) {
         msg.style.color = 'var(--tw-up)';
-        msg.textContent = `❌ 匯入失敗：${err.message}`;
+        msg.textContent = `❌ 儲存失敗：${err.message}`;
       }
     });
 
     $('exportBase64Btn').addEventListener('click', async () => {
       const msg = $('vaultFeedbackMsg');
-      if (!state.profile) {
+      let profToExport = state.profile;
+      if (!$('vaultFormPane').hidden) {
+        try {
+          profToExport = collectProfileFromForm();
+        } catch (_) {}
+      }
+      if (!profToExport) {
         msg.style.color = 'var(--tw-up)';
-        msg.textContent = '目前本機尚無部位可供匯出。';
+        msg.textContent = '目前本機尚無部位可供匯出，請先填寫持股。';
         return;
       }
-      const b64 = encodeUtf8Base64(state.profile);
+      const b64 = encodeUtf8Base64(profToExport);
       $('vaultImportTextarea').value = b64;
+      setVaultPaneMode('code');
       try {
         await navigator.clipboard.writeText(b64);
         msg.style.color = 'var(--tw-down)';
-        msg.textContent = '✅ 已複製專屬 Base64 匯入碼至剪貼簿！可貼至手機瀏覽器同步解鎖。';
+        msg.textContent = '✅ 已複製專屬 Base64 備份碼至剪貼簿！可貼到另一支手機或存進個人備忘錄。';
       } catch (_) {
         $('vaultImportTextarea').select();
         msg.style.color = 'var(--brand-primary)';
-        msg.textContent = '已產生 Base64 碼於文字框，請全選複製。';
+        msg.textContent = '已產生 Base64 備份碼於文字框，請全選複製。';
       }
     });
 
@@ -2513,6 +2662,7 @@
       state.profile = null;
       state.checkedMap = {};
       $('vaultImportTextarea').value = '';
+      populateVaultForm(null);
       $('vaultFeedbackMsg').style.color = 'var(--text-muted)';
       $('vaultFeedbackMsg').textContent = '🗑️ 已徹底清除本機瀏覽器內所有個人部位資料，恢復公開零個資模式。';
       renderAll();
