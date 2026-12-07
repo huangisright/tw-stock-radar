@@ -714,61 +714,63 @@ def fetch_taiex_radar(today: datetime.date):
             margin_20d_diff_yi = round((cur_m - m20) / 1e8, 1)
 
     # 多因子量化計算「建議持股成數」與晨間結論
-    equity_pct = 70
+    base_pct = 70
+    adjustments = []
     factors = []
 
     # 因子 1：年線與季線水位
     if bias_240 >= 20.0:
-        equity_pct -= 10
+        adjustments.append(("高於年線至少 20%", -10))
         factors.append(f"年線正乖離達 +{bias_240}%（偏高檔區，宜分批鎖利減碼弱勢股）")
     elif bias_240 >= 10.0:
-        equity_pct -= 5
+        adjustments.append(("高於年線至少 10%", -5))
         factors.append(f"年線正乖離 +{bias_240}%（中長多頭延續，但追高風險遞增）")
     elif bias_240 < 0.0:
-        equity_pct += 12
+        adjustments.append(("低於年線", +12))
         factors.append(f"跌破年線 {bias_240}%（長線價值浮現區，可分批低接市值核心）")
     else:
         factors.append(f"年線乖離 +{bias_240}%（長線結構穩健）")
 
     if bias_60 < 0.0:
-        equity_pct -= 5
+        adjustments.append(("低於季線", -5))
         factors.append(f"指數位於季線之下（乖離 {bias_60}%，短中期整理格局，嚴格汰弱留強）")
     elif bias_60 > 8.0:
-        equity_pct -= 5
+        adjustments.append(("高於季線超過 8%", -5))
         factors.append(f"季線正乖離 +{bias_60}%（短線乖離偏熱，勿追高單一題材股）")
     else:
         factors.append(f"站穩季線之上（季線乖離 +{bias_60}%，多方趨勢支撐有效）")
 
     # 因子 2：量能熱度
     if vol_ratio >= 1.45:
-        equity_pct -= 5
+        adjustments.append(("成交金額達月均 1.45 倍", -5))
         factors.append(f"成交量 {cur_turn_yi} 億為月均量 {vol_ratio} 倍（高檔爆量警戒）")
     elif vol_ratio <= 0.78 and bias_60 < 0:
-        equity_pct += 5
+        adjustments.append(("低於季線且成交金額不及或等於月均 0.78 倍", +5))
         factors.append(f"成交量縮至月均量 {vol_ratio} 倍（殺盤力道收斂）")
     else:
         factors.append(f"成交金額 {cur_turn_yi} 億（量能比 {vol_ratio}x，屬{vol_heat_label}）")
 
     # 因子 3：5日法人態度
     if foreign_5d_yi <= -600:
-        equity_pct -= 5
+        adjustments.append(("外資近五日賣超至少 600 億", -5))
         factors.append(f"近 5 日外資累計調節 {foreign_5d_yi} 億（權值股短線受壓，保留機動現金）")
     elif foreign_5d_yi >= 400:
-        equity_pct += 5
+        adjustments.append(("外資近五日買超至少 400 億", +5))
         factors.append(f"近 5 日外資買超 +{foreign_5d_yi} 億（國際資金偏多回補）")
     else:
         factors.append(f"近 5 日三大法人合計 {total_inst_5d_yi:+.1f} 億（外資 {foreign_5d_yi:+.1f} 億 / 投信 {trust_5d_yi:+.1f} 億）")
 
     # 因子 4：融資籌碼穩定度
     if margin_20d_diff_yi >= 220:
-        equity_pct -= 5
+        adjustments.append(("融資近 20 日增加至少 220 億", -5))
         factors.append(f"大盤融資餘額 {margin_yi} 億（近20日增 +{margin_20d_diff_yi} 億，散戶槓桿偏熱）")
     elif margin_20d_diff_yi <= -180:
-        equity_pct += 5
+        adjustments.append(("融資近 20 日減少至少 180 億", +5))
         factors.append(f"大盤融資近20日減肥 {margin_20d_diff_yi} 億（浮額有效清洗）")
     else:
         factors.append(f"大盤融資餘額 {margin_yi} 億（近5日變動 {margin_5d_diff_yi:+.1f} 億，籌碼中性）")
 
+    equity_pct = base_pct + sum(delta for _, delta in adjustments)
     equity_pct = max(40, min(85, int(round(equity_pct / 5.0) * 5)))
     cash_pct = 100 - equity_pct
 
@@ -784,7 +786,7 @@ def fetch_taiex_radar(today: datetime.date):
         alert_level = "balanced_discipline"
         status_badge = "多頭紀律・汰弱留強控水位"
         verdict = (
-            f"加權指數收 {cur_close:,.0f} 點（季線 {ma60:,.0f} / 年線 {ma240:,.0f}），"
+            f"加權指數收 {cur_close:,.0f} 點，"
             f"建議維持 {equity_pct}% 核心持股＋{cash_pct}% 機動現金；"
             f"核心市值與收息底座續抱，聽消息與破線弱勢波段股按計畫掛單汰弱換強。"
         )
@@ -842,6 +844,8 @@ def fetch_taiex_radar(today: datetime.date):
         "margin_yi": margin_yi,
         "margin_5d_diff_yi": margin_5d_diff_yi,
         "margin_20d_diff_yi": margin_20d_diff_yi,
+        "equity_base_pct": base_pct,
+        "equity_adjustments": adjustments,
         "suggested_equity_pct": equity_pct,
         "suggested_cash_pct": cash_pct,
         "alert_level": alert_level,

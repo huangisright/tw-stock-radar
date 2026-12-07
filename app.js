@@ -215,17 +215,16 @@
 
     return `
       <svg viewBox="0 0 ${w} ${h}" style="max-width:240px; width:100%; height:auto;">
-        <!-- 三段色帶：低接綠(0~55) / 適中藍(55~75) / 警戒紅(75~100) -->
-        <path d="${arcPath(0, 55)}" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round" opacity="0.82" />
-        <path d="${arcPath(56, 75)}" fill="none" stroke="#0ea5e9" stroke-width="14" opacity="0.85" />
-        <path d="${arcPath(76, 100)}" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round" opacity="0.85" />
+        <path d="${arcPath(0, 100)}" fill="none" stroke="#0ea5e9" stroke-width="14" stroke-linecap="round" opacity="0.7" />
+        <text x="30" y="126" text-anchor="middle" fill="var(--text-muted)" font-size="10">低 0%</text>
+        <text x="200" y="126" text-anchor="middle" fill="var(--text-muted)" font-size="10">高 100%</text>
         <!-- 建議上限標記線 -->
         <line x1="${tx1.toFixed(1)}" y1="${ty1.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}" stroke="#fbbf24" stroke-width="3" />
         <!-- 指針 -->
         <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--text-primary)" stroke-width="3.2" stroke-linecap="round" />
         <circle cx="${cx}" cy="${cy}" r="5.5" fill="var(--brand-primary)" />
         <text x="${cx}" y="${cy - 18}" text-anchor="middle" fill="var(--text-primary)" font-size="18" font-weight="800" font-family="var(--font-mono)">${clamp.toFixed(1)}%</text>
-        <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">${escapeHtml(labelText)} (黃線上限 ${tClamp}%)</text>
+        <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">${escapeHtml(labelText)}</text>
       </svg>
     `;
   }
@@ -500,14 +499,26 @@
       chgEl.textContent = `${fmtSigned(tr.change, 2)} (${fmtSigned(tr.change_pct, 2, '%')})`;
       chgEl.className = `num ${colorClass(tr.change)}`;
 
-      const alertBadge = $('taiexAlertBadge');
-      alertBadge.textContent = tr.status_badge || '紀律控管';
-      alertBadge.className = `badge ${
-        tr.alert_level === 'high_caution' ? 'badge-danger' : tr.alert_level === 'value_accumulate' ? 'badge-safe' : 'badge-gold'
-      }`;
-
+      const describeAverage = (days, average, bias) => {
+        if (!average || !Number.isFinite(bias)) return `近 ${days} 日均線資料不足`;
+        if (bias === 0) return `與近 ${days} 日均線持平`;
+        return `${bias > 0 ? '高於' : '低於'}近 ${days} 日均線 ${fmtNum(Math.abs(bias), 1)}%`;
+      };
+      $('morningFacts').textContent = `加權指數收 ${fmtNum(tr.close)} 點，${describeAverage(60, tr.ma60, tr.bias_ma60)}，${describeAverage(240, tr.ma240, tr.bias_ma240)}。`;
       $('taiexSuggestedPct').textContent = `${tr.suggested_equity_pct}%`;
-      $('morningVerdictCopy').textContent = tr.morning_verdict;
+      const changes = tr.equity_adjustments;
+      if (Array.isArray(changes)) {
+        const steps = changes.map(([reason, delta]) =>
+          `${reason}，${delta > 0 ? '加' : '減'} ${Math.abs(delta)} 個百分點`);
+        const raw = changes.reduce((pct, entry) => pct + entry[1], tr.equity_base_pct);
+        const rounded = raw !== tr.suggested_equity_pct ? '，套用 40%～85% 範圍及 5 個百分點級距後' : '';
+        $('morningRule').textContent = `從 ${tr.equity_base_pct}% 起算。${steps.join('；') || '各項規則均未調整比重'}。${rounded ? rounded.slice(1) : '試算結果'}為 ${tr.suggested_equity_pct}%。`;
+      } else {
+        $('morningRule').textContent = `試算比重為 ${tr.suggested_equity_pct}%。這份快照未提供加減明細。`;
+      }
+      $('morningWatch').textContent = tr.ma60
+        ? `下次收盤看指數是否${tr.bias_ma60 < 0 ? '回到' : '守住'}季線，再看近 20 日融資餘額的變動是否跨過加減分門檻（減少 180 億或增加 220 億）。`
+        : '待季線資料齊備，再比較收盤位置。';
 
       $('tileMaBias').innerHTML = `<span class="${colorClass(tr.bias_ma60)}">${fmtSigned(tr.bias_ma60, 1, '%')}</span> / <span class="${colorClass(tr.bias_ma240)}">${fmtSigned(tr.bias_ma240, 1, '%')}</span>`;
       $('tileMaNote').textContent = `季線 ${fmtNum(tr.ma60, 0)}｜年線 ${fmtNum(tr.ma240, 0)}｜RSI ${fmtNum(tr.rsi14, 1)}`;
@@ -533,10 +544,10 @@
       resetBtn.hidden = true;
       gaugeWrap.innerHTML = `
         <div class="chart-panel" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-around; gap:14px;">
-          ${buildGaugeSvg(suggestedPct, suggestedPct, '大盤建議持股成數')}
+          ${buildGaugeSvg(suggestedPct, suggestedPct, '規則試算股票比重')}
           <div style="max-width:260px; font-size:0.82rem; color:var(--text-secondary);">
-            <div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">🧭 大盤多空水位溫度計</div>
-            綠區 (0~55%) 為恐慌低接區；藍區 (55~75%) 為穩健紀律區；紅區 (>75%) 為過熱警戒區。匯入本機部位後將即時疊加您的真實持股指針與圓環圖！
+            <div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">股票占總資產的比重</div>
+            黃線是本站規則的試算值。匯入部位後，指針會顯示你的股票比重；勾選減碼計畫可查看執行後的估算。
           </div>
         </div>
       `;
@@ -570,7 +581,7 @@
         <div class="chart-panel">
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items:center; gap:12px;">
             <div style="display:flex; flex-direction:column; align-items:center;">
-              ${buildGaugeSvg(eqPct, suggestedPct, '打勾後真實股票水位')}
+              ${buildGaugeSvg(eqPct, suggestedPct, '勾選後股票比重')}
             </div>
             <div style="display:flex; flex-direction:column; align-items:center;">
               ${donutSvg}
@@ -591,12 +602,12 @@
               <div class="xray-bar-fill" style="width:${Math.min(100, rawEqPct).toFixed(1)}%; background:#64748b;"></div>
             </div>
             <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
-              <span><strong>打勾執行後股票水位</strong>（對照大盤建議上限 ${suggestedPct}%）</span>
+              <span><strong>打勾執行後股票水位</strong>（對照黃線為規則試算值 ${suggestedPct}%）</span>
               <strong class="num" style="color:var(--brand-primary);">${fmtNum(eqPct, 1)}% (回收 +${fmtNum(Math.round(snap.checkedProceeds / 10000), 1)} 萬現金)</strong>
             </div>
             <div class="xray-bar-bg" style="height:11px; position:relative;">
               <div class="xray-bar-fill" style="width:${Math.min(100, eqPct).toFixed(1)}%; background:${eqPct > suggestedPct + 5 ? 'var(--tw-up)' : '#10b981'};"></div>
-              <div style="position:absolute; top:0; bottom:0; left:${suggestedPct}%; width:2.5px; background:#fbbf24;" title="大盤建議上限 ${suggestedPct}%"></div>
+              <div style="position:absolute; top:0; bottom:0; left:${suggestedPct}%; width:2.5px; background:#fbbf24;" title="黃線為規則試算值 ${suggestedPct}%"></div>
             </div>
           </div>
         </div>

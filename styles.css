@@ -1527,3 +1527,12 @@ details.guide-accordion[open] summary::after {
 }
 
 
+
+.morning-brief {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .65rem 1rem;
+  line-height: 1.6;
+}
+.morning-brief dt { font-weight: 700; }
+.morning-brief dd { margin: 0; }
