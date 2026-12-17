@@ -1,9 +1,12 @@
-name: Daily Taiwan Market Radar Update (18:30 TST)
+name: Daily Taiwan Market Radar Update
 
 on:
   schedule:
-    # 週一至週五 台灣時間 18:30 (UTC+8 = 10:30 UTC) 自動執行
-    - cron: '30 10 * * 1-5'
+    # GitHub 排程常延遲數小時，且證交所個股收盤檔較晚更新，所以一天跑兩次：
+    # 交易日晚上 22:17 TST（14:17 UTC，週一至週五）
+    - cron: '17 14 * * 1-5'
+    # 隔天早上 07:17 TST（前一天 23:17 UTC，週日至週四）補齊晚更新的資料
+    - cron: '17 23 * * 0-4'
   workflow_dispatch:
 
 permissions:
@@ -37,7 +40,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes in market_data.json"
           else
-            TZ=Asia/Taipei Timestamp=$(date '+%Y-%m-%d %H:%M TST')
+            Timestamp=$(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M TST')
             git commit -m "chore(data): auto-update Taiwan market radar (${Timestamp})"
             git pull --rebase origin main
             git push origin main

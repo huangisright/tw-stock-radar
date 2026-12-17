@@ -2733,6 +2733,30 @@
     bindGlobalChartTooltips();
   }
 
+  // 顯示各來源資料日期；日期不一致或資料過舊時在頁首下方提示。
+  function renderDataDates(market) {
+    const dates = market.data_dates || {};
+    const md = (d) => (d ? String(d).slice(5).replace('-', '/') : '--');
+    const parts = [`大盤 ${md(dates.taiex)}`];
+    if (dates.quotes_all && dates.quotes_all !== dates.taiex) parts.push(`個股 ${md(dates.quotes_all)}`);
+    $('headerDataTime').textContent = `收盤資料：${parts.join('・')}（${(market.updated_at || '--').slice(5, 16)} 更新）`;
+
+    const notes = [...(market.date_warnings || [])];
+    const updated = market.updated_iso ? new Date(market.updated_iso) : null;
+    if (updated && !Number.isNaN(updated.getTime())) {
+      const hours = (Date.now() - updated.getTime()) / 36e5;
+      const day = new Date().getDay();
+      const limit = day === 1 ? 84 : (day === 0 || day === 6 ? 72 : 36); // 週末與週一放寬
+      if (hours > limit) notes.push(`資料已 ${Math.floor(hours / 24)} 天未更新，可能是雲端排程延遲或目前離線。`);
+    }
+
+    const box = $('dataNotice');
+    if (!box) return;
+    if (!notes.length) { box.hidden = true; return; }
+    box.innerHTML = `<strong>資料日期提醒</strong><ul>${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`;
+    box.hidden = false;
+  }
+
   async function init() {
     loadLocalStorageState();
     bindEvents();
@@ -2760,12 +2784,13 @@
       const res = await fetch(`./data/market_data.json?t=${Date.now()}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       state.market = await res.json();
-      $('headerDataTime').textContent = `公開市場更新：${state.market.updated_at || '--'}`;
+      renderDataDates(state.market);
       populateRadarIndustries();
     } catch (err) {
       console.error('載入公開市場雷達資料失敗:', err);
       $('headerDataTime').textContent = '離線或等待雲端排程首次產出資料';
     }
+
 
     renderAll();
   }

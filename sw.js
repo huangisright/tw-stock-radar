@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tw-stock-radar-v3.4.3';
+const CACHE_NAME = 'tw-stock-radar-v3.5.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -37,11 +37,14 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          if (res && res.ok) {
+            // 前端每次帶 ?t=時間戳，快取時去掉查詢字串，離線才找得到上一份資料
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.origin + url.pathname, clone));
+          }
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req, { ignoreSearch: true }))
     );
     return;
   }

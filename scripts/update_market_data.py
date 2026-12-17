@@ -538,6 +538,9 @@ def fetch_finmind_ticker(code: str, start_price: str, start_5y: str, start_inst:
         "pb_pct_5y": None,
         "foreign_20d_lots": None,
         "trust_20d_lots": None,
+        "price_date": None,
+        "fm_close": None,
+        "fm_change": None,
     }
 
     # 1. 歷史股價（計算 MA20 / MA60 / MA240 乖離、1Y MDD、RSI14）
@@ -545,6 +548,13 @@ def fetch_finmind_ticker(code: str, start_price: str, start_5y: str, start_inst:
     p_res = fetch_json(p_url, timeout=20, retries=1)
     p_rows = (p_res or {}).get("data") or []
     closes = [to_float(r.get("close")) for r in p_rows if to_float(r.get("close")) and to_float(r.get("close")) > 0]
+
+    valid_rows = [r for r in p_rows if (to_float(r.get("close")) or 0) > 0]
+    if valid_rows:
+        last_p = valid_rows[-1]
+        result["price_date"] = last_p.get("date")
+        result["fm_close"] = to_float(last_p.get("close"))
+        result["fm_change"] = to_float(last_p.get("spread"), 0.0)
 
     if closes:
         cur = closes[-1]
@@ -965,6 +975,41 @@ def get_public_dividend_meta():
     }
 
 
+# ETF 成分權重與預估配息為手動維護的參考值（非每日抓取），改數字時請一併更新這個日期。
+STATIC_META_AS_OF = "2026-12"
+
+
+def summarize_data_dates(quotes: dict, taiex_radar: dict, scan_stats: dict, ticker_metrics: dict):
+    """整理各資料來源的最新日期，並在日期不一致時產生警示文字。"""
+    counts = {}
+    for q in quotes.values():
+        d = q.get("date")
+        if d:
+            counts[d] = counts.get(d, 0) + 1
+    quotes_date = max(counts, key=counts.get) if counts else None
+    taiex_date = (taiex_radar or {}).get("date")
+    tm_dates = sorted({v.get("price_date") for v in ticker_metrics.values() if v.get("price_date")})
+
+    data_dates = {
+        "taiex": taiex_date,
+        "quotes_all": quotes_date,
+        "ticker_metrics_latest": tm_dates[-1] if tm_dates else None,
+        "ticker_metrics_oldest": tm_dates[0] if tm_dates else None,
+        "revenue_ym": (scan_stats or {}).get("latest_rev_ym"),
+    }
+
+    warnings = []
+    if taiex_date and quotes_date and quotes_date < taiex_date:
+        warnings.append(
+            f"全市場個股報價為 {quotes_date}，比大盤指數（{taiex_date}）舊；"
+            f"邊際雷達與自訂持股的現價可能晚一天。"
+        )
+    if taiex_date and tm_dates and tm_dates[0] < taiex_date:
+        stale = [c for c, v in ticker_metrics.items() if (v.get("price_date") or "") < taiex_date]
+        warnings.append(f"代表性標的中有 {len(stale)} 檔報價早於大盤日期（{', '.join(stale[:5])}）。")
+    return data_dates, warnings
+
+
 def main():
     t0 = time.time()
     now_tw = datetime.datetime.now(TW_TZ)
@@ -1019,14 +1064,32 @@ def main():
             inc = income_map.get(code, {})
             plg = pledge_lookup.get(code, {})
 
+            # 證交所 STOCK_DAY_ALL 常比 FinMind 晚一天更新；取日期較新的收盤價，
+            # 避免「大盤是今天、個股是昨天」混在同一畫面。
+            q_date = q.get("date") or ""
+            fm_date = fm.get("price_date") or ""
+            if fm.get("fm_close") and fm_date > q_date:
+                px_close = fm["fm_close"]
+                px_change = fm.get("fm_change") or 0.0
+                prev_close = px_close - px_change
+                px_change_pct = round(px_change / prev_close * 100.0, 2) if prev_close > 0 else 0.0
+                px_date, px_source = fm_date, "FinMind"
+            else:
+                px_close = q.get("close")
+                px_change = q.get("change", 0.0)
+                px_change_pct = q.get("change_pct", 0.0)
+                px_date, px_source = (q_date or None), "TWSE/TPEx"
+
             ticker_metrics[code] = {
                 "code": code,
                 "name": q.get("name") or rv.get("name") or code,
                 "market": q.get("market") or rv.get("market") or "TWSE",
                 "industry": rv.get("industry") or ("ETF/指數工具" if code.startswith("00") else ""),
-                "close": q.get("close"),
-                "change": q.get("change", 0.0),
-                "change_pct": q.get("change_pct", 0.0),
+                "close": px_close,
+                "change": px_change,
+                "change_pct": px_change_pct,
+                "price_date": px_date,
+                "price_source": px_source,
                 "volume_lots": q.get("volume_lots", 0),
                 "rev_ym": rv.get("rev_ym"),
                 "monthly_yoy": rv.get("yoy"),
@@ -1083,11 +1146,18 @@ def main():
             inc.get("op_margin"),
         ]
 
+    data_dates, date_warnings = summarize_data_dates(quotes, taiex_radar, scan_stats, ticker_metrics)
+    for w in date_warnings:
+        print(f"[WARN] {w}", file=sys.stderr)
+
     payload = {
-        "schema_version": "3.0.0",
+        "schema_version": "3.1.0",
         "privacy_mode": "CLOUD_ZERO_PII_PUBLIC_RADAR",
         "updated_at": now_tw.strftime("%Y-%m-%d %H:%M:%S TST"),
         "updated_iso": now_tw.isoformat(),
+        "data_dates": data_dates,
+        "date_warnings": date_warnings,
+        "static_meta_as_of": STATIC_META_AS_OF,
         "taiex_radar": taiex_radar,
         "scan_stats": scan_stats,
         "marginal_leaders": marginal_leaders,

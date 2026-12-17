@@ -3,7 +3,7 @@
 本專案採用 **「雲端公開市場觀測 ＋ 手機/電腦瀏覽器本機 `localStorage` 隱私分離」** 架構：
 
 - **雲端零個資（GitHub 公開倉庫）**：絕不儲存任何個人持股股數、買進成本、現金水位或個人掛單明細。
-- **每日自動排程（GitHub Actions）**：週一至週五台灣時間 **18:30** (`10:30 UTC`) 自動執行純 Python 標準庫腳本 [`scripts/update_market_data.py`](./scripts/update_market_data.py)（免任何第三方套件、免任何 API Key），更新 [`data/market_data.json`](./data/market_data.json)：
+- **每日自動排程（GitHub Actions）**：交易日台灣時間 **22:17** 與隔天 **07:17** 各自動執行一次（GitHub 排程可能延遲數小時；畫面會標示各來源的資料日期）純 Python 標準庫腳本 [`scripts/update_market_data.py`](./scripts/update_market_data.py)（免任何第三方套件、免任何 API Key），更新 [`data/market_data.json`](./data/market_data.json)：
   1. **全市場 1,980+ 檔上市櫃財報與月營收掃描**：自動排除建材營造與一次性交屋入帳假象，篩出「單月營收 YoY 大幅超越累計 YoY」且本業獲利之**邊際加速精銳股榜**。
   2. **證交所內部人防雷警報**：串接 `t187ap12_L`（大股東/董事申報轉讓）與 `t187ap11_L`（全體董監設質比例彙整）。
   3. **FinMind 技術估值與法人籌碼**：計算代表性標的與精選股之 5 年 PE/PB 歷史百分位、MA20/MA60/MA240 乖離率、1 年最大回撤 (MDD)、RSI14 與 20 日累計外資/投信買賣超。
